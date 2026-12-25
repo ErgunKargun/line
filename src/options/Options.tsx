@@ -6,7 +6,6 @@ import type { MessageKey, Translate } from '../core/i18n';
 import { languageName, LANGUAGES } from '../core/languages';
 import type { Settings } from '../core/settings';
 import { parseHostRule } from '../core/url';
-import { GLOSSARY } from '../data/glossary';
 import { downloadTranslator, translatorAvailability } from '../providers/chrome-ai';
 import type { ModelInfo } from '../providers/openrouter';
 import { send } from '../send';
@@ -42,7 +41,7 @@ export function Options() {
       <Data {...props} />
       <section>
         <h2>{t('section_about')}</h2>
-        <p>{t('about_glossary', { n: GLOSSARY.length })}</p>
+        <p>{t('about_glossary')}</p>
         <p>{t('about_wordnet')} <a href={chrome.runtime.getURL('wordnet/LICENSE.txt')} target="_blank" rel="noreferrer">LICENSE</a></p>
         <p className="hint">{t('shortcuts')}</p>
       </section>
@@ -152,7 +151,7 @@ function Languages({ settings, t, update }: SectionProps) {
             const key = `${p.sourceLang}-${p.targetLang}`;
             const state = progress[key];
             const parts = [
-              p.glossary && t('dir_glossary', { n: GLOSSARY.length }), p.wordnet && t('dir_wordnet'),
+              p.glossary && t('dir_glossary'), p.wordnet && t('dir_wordnet'),
               p.chrome === 'available' && t('dir_chrome_ready'), p.chrome === 'downloadable' && t('dir_chrome_download'),
               p.chrome === 'downloading' && t('dir_chrome_downloading'), p.openrouter && t('dir_openrouter'),
             ].filter(Boolean);
