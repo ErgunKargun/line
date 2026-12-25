@@ -41,3 +41,21 @@ export async function translateLocally(text: string, sourceLanguage: string, tar
     instance.destroy();
   }
 }
+
+interface DetectorInstance {
+  detect(text: string): Promise<Array<{ detectedLanguage: string; confidence: number }>>;
+}
+interface DetectorApi {
+  availability(): Promise<Availability>;
+  create(): Promise<DetectorInstance>;
+}
+let detector: Promise<DetectorInstance | null> | null = null;
+
+/** Chrome's LanguageDetector when its model is already on the device; null otherwise. Never starts a download. */
+export async function detectWithModel(text: string): Promise<string | null> {
+  const found = (globalThis as { LanguageDetector?: DetectorApi }).LanguageDetector;
+  if (!found) return null;
+  detector ??= found.availability().then((a) => (a === 'available' ? found.create() : null)).catch(() => null);
+  const top = (await (await detector)?.detect(text))?.[0];
+  return top && top.confidence >= 0.6 ? top.detectedLanguage : null;
+}

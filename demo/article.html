@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Secret page title</title><link rel="stylesheet" href="/style.css"></head>
+<body>
+<header><p>Example Engineering Blog, posts about systems</p></header>
+<nav><ul><li><a href="/">Home</a></li><li>Menu entry text</li></ul></nav>
+<main>
+<div class="ad-slot ad"><p>Buy our monitoring product today with a discount.</p></div>
+<article>
+<header><h1>Keeping queues healthy</h1></header>
+<p id="p1">A message queue separates the service that creates work from the service that performs it. When traffic rises, messages wait in the queue and the consumers keep a steady pace. This protects the database from sudden load, but it also hides problems until the backlog is large.</p>
+<h2>Limits</h2>
+<p id="p2">We process at most 500 messages per second. When the backlog is longer than 10 minutes, the service rejects new work instead of accepting it. Rejecting early is not a failure; it tells the caller to slow down while the system still has room to recover.</p>
+<aside><p>Related: how we chose our database.</p></aside>
+<p style="display:none">Hidden paragraph that readers never see.</p>
+<h2>Retries</h2>
+<p id="p3">Consumers retry a failed message 3 times with exponential backoff. Adding jitter spreads retries over time. A message that still fails moves to a dead letter queue, where an engineer can inspect it.</p>
+<ul><li id="l1">Do not retry requests that are not idempotent.</li><li id="l2">Alert when the dead letter queue is not empty.</li></ul>
+<p id="p4">These rules kept the queue below 1,500 messages during the last outage. Without them, the backlog reached 80,000 messages and the service needed two hours to recover.</p>
+<div class="comments"><p>First comment: nice article!</p></div>
+</article>
+</main>
+<div class="cookie-banner"><p>We use cookies to improve your experience on this site.</p></div>
+<footer><p>Copyright Example</p></footer>
+</body></html>

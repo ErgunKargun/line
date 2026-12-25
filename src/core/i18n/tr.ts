@@ -263,7 +263,7 @@ export const tr = {
   grade_again_when: '10 dk sonra',
   days: '{n} gün',
   review_done_title: 'Tamamlandı',
-  review_done_body: '{good} / {n} kelimeyi yardımsız hatırladın.',
+  review_done_body: '{n} kelimeden {good} tanesini bildin.',
   review_policy: 'Bildiğin kelime 1, 3, 7, 16, 35, 90 gün arayla sorulur. Zorlandığında basamak aynı kalır ve süre yarıya iner. Bilemediğinde 10 dakika sonra baştan başlar.',
   back: 'Geri',
   // summary
@@ -285,6 +285,7 @@ export const tr = {
   summary_running: 'Özetleniyor… {done} / {total}',
   summary_cached: 'Kayıtlı özet; yeni istek yapılmadı.',
   summary_partial: 'Eksik özet: {failed} / {total} bölüm işlenemedi.',
+  summary_unmerged: 'Bölüm özetleri tek özette birleştirilemedi; ana fikir yalnızca ilk bölüme ait.',
   summary_short: 'Metin kısa olduğu için madde çıkarılmadı.',
   summary_check_numbers: 'Sayılar iki dilde veya kaynakta uyuşmuyor; kaynağa bak.',
   summary_check_negation: 'Olumsuzluk veya koşul farklı aktarılmış olabilir; kaynağa bak.',

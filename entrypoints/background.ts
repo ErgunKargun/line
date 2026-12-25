@@ -5,11 +5,13 @@ import {
 import { Notebook } from '../src/background/notebook';
 import { lockStorage, loadApiKey, loadSettings, onSettings, saveSettings } from '../src/background/settings-store';
 import { parseBackup } from '../src/core/backup';
+import { contentHash } from '../src/core/article';
+import { Summarizer } from '../src/background/summarizer';
 import { translator } from '../src/core/i18n';
 import { readerSettings } from '../src/core/settings';
 import { cleanUrl } from '../src/core/url';
 import { Store } from '../src/db/store';
-import { panelRequest, readerRequest, type HelloReply, type KnownWord, type Mark, type PageCommand, type PanelEvent, type PanelRequest, type ReaderRequest, type Reply } from '../src/messages';
+import { panelRequest, readerRequest, type ExtractReply, type HelloReply, type KnownWord, type Mark, type PageCommand, type PanelEvent, type PanelRequest, type ReaderRequest, type Reply } from '../src/messages';
 import { listModels, OPENROUTER_ORIGIN, ProviderError } from '../src/providers/openrouter';
 import type { Encounter, Word } from '../src/core/types';
 
@@ -31,7 +33,8 @@ export default defineBackground(() => {
     });
     // Before any new work: whatever was in flight belonged to a worker that no longer exists.
     void notebook.recover();
-    return { store, notebook };
+    const summarizer = new Summarizer({ store, notebook, progress: (done, total) => tellPanels({ event: 'summary', progress: { done, total } }) });
+    return { store, notebook, summarizer };
   })();
 
   async function wordChanged(store: Store, notebook: Notebook, wordId: string): Promise<void> {
@@ -134,7 +137,7 @@ export default defineBackground(() => {
   }
 
   async function fromPanel(message: PanelRequest): Promise<unknown> {
-    const { store, notebook } = await services;
+    const { store, notebook, summarizer } = await services;
     switch (message.type) {
       case 'tab-state':
         return tabState(message.tabId, await loadSettings());
@@ -180,9 +183,15 @@ export default defineBackground(() => {
         return true;
       case 'load-models':
         return listModels();
-      case 'summarize':
+      case 'summarize': {
+        // Read again here: what is sent is what the page shows now, and it must equal what the user reviewed.
+        const page = await toPage<ExtractReply>(message.tabId, { type: 'extract', scope: message.scope });
+        if (!page || contentHash(page.blocks) !== message.contentHash) throw new Error('changed');
+        return summarizer.summarize(page.blocks, await loadSettings());
+      }
       case 'cancel-summary':
-        throw new Error('not_available');
+        summarizer.cancel();
+        return true;
     }
   }
 

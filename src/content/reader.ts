@@ -3,11 +3,13 @@ import { translator, type Translate } from '../core/i18n';
 import type { ReaderSettings } from '../core/settings';
 import { expandSpan, tokenize } from '../core/text';
 import type { CardModel, Direction } from '../core/types';
-import type { HelloReply, PageCommand, ScrollResult } from '../messages';
+import type { ExtractReply, HelloReply, PageCommand, ScrollResult } from '../messages';
 import { send } from '../send';
 import type { CardActions } from '../ui/card';
 import { AddButton } from './add-button';
 import { blockOf, isExcluded, offsetOf, readBlock } from './dom-text';
+import { detectWithModel } from '../providers/chrome-ai';
+import { extractArticle } from './extract';
 import { Marks, type LiveMark } from './marks';
 import { Popover } from './popover';
 import { describe, MAX_WORDS, pickSelection, pickSpan, type Picked } from './selection';
@@ -43,6 +45,8 @@ export class Reader {
   private readonly cards = new Map<string, CardModel>();
   /** Sentences of this visit, so a card can show them even when storing is off. Never persisted. */
   private readonly sentences = new Map<string, string>();
+  /** Summary block ids and their live elements. */
+  private readonly blocks = new Map<string, Element>();
   private subject: Subject | null = null;
   private ticket = 0;
   private hoverTimer = 0;
@@ -114,6 +118,7 @@ export class Reader {
     this.ticket++;
     this.docKey = '';
     this.sentences.clear();
+    this.blocks.clear();
     this.popover.close();
     this.add.hide();
     const title = document.title;
@@ -283,6 +288,8 @@ export class Reader {
   private async detect(text: string | null): Promise<string | null> {
     if (!text) return null;
     const run = async () => {
+      const local = await detectWithModel(text);
+      if (local) return local;
       const result = await chrome.i18n.detectLanguage(text);
       const top = result.languages[0];
       return result.isReliable && top ? top.language : null;
@@ -447,8 +454,12 @@ export class Reader {
       case 'scroll-to':
         return this.scrollTo(command.encounterId);
       case 'scroll-to-block':
-      case 'extract':
-        return null;
+        return this.scrollToBlock(command.blockId);
+      case 'extract': {
+        const { elements, ...reply } = extractArticle(command.scope);
+        for (const [id, element] of elements) this.blocks.set(id, element);
+        return reply satisfies ExtractReply;
+      }
     }
   }
 
@@ -459,9 +470,20 @@ export class Reader {
     return 'found';
   }
 
+  private scrollToBlock(id: string): ScrollResult {
+    let element = this.blocks.get(id);
+    // Ids come from the text, so a re-rendered page can be matched again.
+    if (!element?.isConnected) element = extractArticle('article').elements.get(id);
+    if (!element) return 'missing';
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    this.reveal(range);
+    return 'found';
+  }
+
   private reveal(range: Range): void {
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    blockOf(range.startContainer).scrollIntoView({ block: 'center', behavior: calm ? 'instant' : 'smooth' });
+    (range.startContainer instanceof Element ? range.startContainer : blockOf(range.startContainer)).scrollIntoView({ block: 'center', behavior: calm ? 'instant' : 'smooth' });
     this.marks.flash(range);
   }
 
@@ -486,6 +508,7 @@ export class Reader {
     this.marks?.stop();
     this.cards.clear();
     this.sentences.clear();
+    this.blocks.clear();
   }
 
   get active(): boolean {

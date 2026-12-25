@@ -1,12 +1,12 @@
 import { mkdirSync } from 'node:fs';
-import { doubleClick, expect, test } from './fixtures';
+import { doubleClick, expect, SITE, summaryReply, test } from './fixtures';
 
 /** Only runs on request: SHOTS=<folder> npx playwright test shots */
 const out = process.env.SHOTS;
 test.skip(!out, 'set SHOTS to write screenshots');
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`screens ${theme}`, async ({ satir }) => {
+  test(`screens ${theme}`, async ({ satir, openrouter }) => {
     mkdirSync(out!, { recursive: true });
     await satir.setSettings({ theme });
     const page = await satir.open('/');
@@ -40,6 +40,35 @@ for (const theme of ['light', 'dark'] as const) {
       await panel.getByRole('tab', { name: 'Defterim' }).click();
       await panel.locator('.search summary').click();
       await panel.screenshot({ path: `${out}/notebook-${theme}-${width}.png` });
+      await panel.close();
+    }
+    for (const width of [320, 440]) {
+      const panel = await satir.panel(page, { width, height: 760 });
+      const fits = async () => expect(await panel.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await panel.getByRole('tab', { name: 'Tekrar' }).click();
+      await panel.screenshot({ path: `${out}/review0-${theme}-${width}.png` });
+      await panel.getByRole('button', { name: 'Bu yazıyı tekrar et' }).click();
+      await panel.getByRole('button', { name: 'Tanım ipucu' }).click();
+      await panel.getByRole('button', { name: 'Cevabı göster' }).click();
+      await panel.screenshot({ path: `${out}/review1-${theme}-${width}.png` });
+      await fits();
+      await panel.close();
+    }
+    openrouter.handler = (body) => summaryReply(body);
+    await satir.useOpenRouter();
+    await page.goto(`${SITE}/article.html`);
+    await satir.ready(page);
+    await doubleClick(page, '#p3', 'jitter');
+    await expect.poll(() => satir.cardText(page)).toContain('Geri al');
+    for (const width of [320, 440]) {
+      const panel = await satir.panel(page, { width, height: 760 });
+      await panel.getByRole('tab', { name: 'Özet' }).click();
+      await panel.getByRole('button', { name: 'Bu yazıyı özetle' }).click();
+      await panel.screenshot({ path: `${out}/summary0-${theme}-${width}.png` });
+      await panel.getByRole('button', { name: 'Gönder ve özetle' }).click();
+      await expect(panel.locator('.pair')).toHaveCount(3);
+      await panel.screenshot({ path: `${out}/summary1-${theme}-${width}.png`, fullPage: true });
+      expect(await panel.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await panel.close();
     }
     const options = await satir.options();

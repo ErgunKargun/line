@@ -1,0 +1,97 @@
+import { doubleClick, expect, SITE, summaryReply, test, type Satir } from './fixtures';
+
+const summaryTab = async (satir: Satir, path: string) => {
+  const page = await satir.open(path);
+  const panel = await satir.panel(page);
+  await panel.getByRole('tab', { name: 'Özet' }).click();
+  return { page, panel };
+};
+
+test('review: cloze, English hint before Turkish, grade and due date', async ({ satir }) => {
+  const page = await satir.open('/');
+  await doubleClick(page, '#lead', 'jitter');
+  await expect.poll(() => satir.cardText(page)).toContain('Geri al');
+  const panel = await satir.panel(page);
+  await panel.getByRole('tab', { name: 'Tekrar' }).click();
+  await panel.getByRole('button', { name: 'Bu yazıyı tekrar et' }).click();
+  await expect(panel.locator('p.question')).toContainText('spreads retries over time.');
+  await expect(panel.locator('.review')).not.toContainText('jitter');
+  await panel.getByRole('button', { name: 'Tanım ipucu' }).click();
+  await expect(panel.locator('.hint-text [lang=en]')).toBeVisible();
+  await expect(panel.locator('.review')).not.toContainText('Yeniden deneme süresine');
+  await panel.getByRole('button', { name: 'Türkçe karşılık' }).click();
+  await expect(panel.locator('.hint-text [lang=tr]')).toContainText('Yeniden deneme süresine');
+  await expect(panel.locator('.review')).not.toContainText('jitter');
+  expect((await satir.words())[0].review.dueAt).toBeNull();
+  await panel.getByRole('button', { name: 'Cevabı göster' }).click();
+  await expect(panel.locator('.review strong')).toHaveText('jitter');
+  await panel.getByRole('button', { name: /Bildim/ }).click();
+  await expect(panel.getByText('1 kelimeden 1 tanesini bildin.')).toBeVisible();
+  const { review } = (await satir.words())[0];
+  expect(Math.round((review.dueAt - Date.now()) / 86_400_000)).toBe(1);
+});
+
+test('summary: shows scope first, sends clean blocks, links to the source, is not billed twice', async ({ satir, openrouter }) => {
+  openrouter.handler = (body) => summaryReply(body);
+  await satir.useOpenRouter();
+  const { page, panel } = await summaryTab(satir, '/article.html');
+  await panel.getByRole('button', { name: 'Bu yazıyı özetle' }).click();
+  await expect(panel.locator('.summary')).toContainText('test/summary');
+  await expect(panel.locator('.summary')).toContainText('1 istek');
+  await panel.waitForTimeout(300);
+  expect(openrouter.chats).toHaveLength(0);
+  await panel.getByRole('button', { name: 'Gönder ve özetle' }).click();
+  await expect(panel.locator('.idea')).toHaveText('Kuyruk, ani yükü yumuşatır.');
+  await expect(panel.locator('.pair')).toHaveCount(3);
+  // The third fake point has different numbers in the two languages.
+  await expect(panel.locator('.pair').nth(2)).toContainText('Sayılar iki dilde');
+  await expect(panel.locator('.pair').nth(0).locator('.warn')).toHaveCount(0);
+
+  const sent = JSON.stringify(openrouter.chats[0]!.body);
+  for (const text of ['Keeping queues healthy', 'most 500 messages', 'not idempotent']) expect(sent).toContain(text);
+  for (const text of ['Secret page title', '127.0.0.1', 'monitoring product', 'Hidden paragraph', 'First comment', 'cookies', 'Copyright', 'Menu entry', 'Related:', 'Engineering Blog']) expect(sent).not.toContain(text);
+
+  await panel.locator('.pair').nth(0).getByRole('button', { name: 'Kaynağa git' }).click();
+  await expect(page.locator('#p3')).toBeInViewport();
+  await panel.getByRole('button', { name: 'Geri' }).click();
+  await panel.getByRole('button', { name: 'Bu yazıyı özetle' }).click();
+  await panel.getByRole('button', { name: 'Gönder ve özetle' }).click();
+  await expect(panel.locator('.summary')).toContainText('Kayıtlı özet');
+  expect(openrouter.chats).toHaveLength(1);
+});
+
+test('summary: an invented paragraph id is rejected without a second call', async ({ satir, openrouter }) => {
+  openrouter.handler = (body) => summaryReply(body, ['p-invented']);
+  await satir.useOpenRouter();
+  const { panel } = await summaryTab(satir, '/article.html');
+  await panel.getByRole('button', { name: 'Bu yazıyı özetle' }).click();
+  await panel.getByRole('button', { name: 'Gönder ve özetle' }).click();
+  await expect(panel.locator('[role=alert]')).toBeVisible();
+  await expect(panel.locator('.pair')).toHaveCount(0);
+  expect(openrouter.chats).toHaveLength(1);
+});
+
+test('summary: cancel, thin page, selection and missing setup', async ({ satir, openrouter }) => {
+  openrouter.handler = (body) => ({ ...summaryReply(body), delay: 20_000 });
+  const { page, panel } = await summaryTab(satir, '/article.html');
+  await panel.getByRole('button', { name: 'Bu yazıyı özetle' }).click();
+  await expect(panel.getByRole('button', { name: 'Gönder ve özetle' })).toBeDisabled();
+  await satir.useOpenRouter();
+  await panel.getByRole('button', { name: 'Vazgeç' }).click();
+  await panel.getByRole('button', { name: 'Bu yazıyı özetle' }).click();
+  await panel.getByRole('button', { name: 'Gönder ve özetle' }).click();
+  await expect.poll(() => openrouter.chats.length).toBe(1);
+  await panel.getByRole('button', { name: 'Vazgeç' }).click();
+  await expect(panel.locator('[role=alert]')).toBeVisible();
+  await panel.getByRole('button', { name: 'Vazgeç' }).click();
+
+  await page.goto(`${SITE}/network.html`);
+  await satir.ready(page);
+  await panel.getByRole('button', { name: 'Bu yazıyı özetle' }).click();
+  await expect(panel.locator('[role=alert]')).toBeVisible();
+  await panel.getByRole('button', { name: 'Seçili bölümü özetle' }).click();
+  await expect(panel.locator('[role=alert]')).toContainText('Seçili bölüm yok');
+  await page.locator('#bare').selectText();
+  await panel.getByRole('button', { name: 'Seçili bölümü özetle' }).click();
+  await expect(panel.locator('.summary pre')).toHaveText('We measured jitter again.');
+});

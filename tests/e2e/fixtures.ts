@@ -34,6 +34,20 @@ export const lookupReply = (body: any, patch: Record<string, unknown> = {}) => {
   });
 };
 
+/** Local fake answer: cites the first paragraphs that were sent. Test data, not a model answer. */
+export const summaryReply = (body: any, cite?: string[]) => {
+  const { blocks } = JSON.parse(body.messages[1].content);
+  const ids: string[] = cite ?? blocks.filter((b: any) => b.kind === 'paragraph').map((b: any) => b.id);
+  return chatReply({
+    mainIdea: { native: 'Kuyruk, ani yükü yumuşatır.', learning: 'A queue smooths sudden load.' },
+    points: [
+      { native: 'Tüketiciler hatalı mesajı 3 kez yeniden dener.', learning: 'Consumers retry a failed message 3 times.', sourceIds: [ids[2] ?? ids[0]] },
+      { native: 'Saniyede en fazla 500 mesaj işlenir.', learning: 'At most 500 messages are processed per second.', sourceIds: [ids[1] ?? ids[0]] },
+      { native: 'Kurallar kuyruğu 1.500 mesajın altında tuttu.', learning: 'The rules kept the queue below 1,800 messages.', sourceIds: [ids[3] ?? ids[0]] },
+    ],
+  });
+};
+
 export interface CardInfo {
   text: string;
   rect: { x: number; y: number; width: number; height: number };
