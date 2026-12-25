@@ -438,10 +438,10 @@ test('open panel fills a missing translation with the on-device translator', asy
     (globalThis as any).Translator = { availability: async () => 'available', create: async () => ({ translate: async (t: string) => `yerel:${t}`, destroy() {} }) };
   });
   const page = await satir.open('/');
-  await doubleClick(page, '#general', 'thorough');
+  await doubleClick(page, '#general', 'scheduler');
   await expect.poll(() => satir.cardText(page)).toContain('Karşılığı henüz yok.');
   const panel = await satir.panel(page);
-  await expect(panel.locator('.row .translation')).toHaveText('yerel:thorough');
+  await expect(panel.locator('.row .translation')).toHaveText('yerel:scheduler');
   await expect.poll(() => satir.cardText(page)).toContain('Chrome çevirisi');
 });
 

@@ -65,19 +65,22 @@ export function extractArticle(scope: 'article' | 'selection'): Extracted {
 const isVisible = (e: Element): boolean =>
   e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || getComputedStyle(e).display === 'contents';
 
-/** The marked-up article when it holds a fair share of the prose, otherwise the container with the densest prose. */
+/** The container that holds the whole text. Leaving a part out is worse than an extra line, which the preview shows. */
 function mainRoot(body: Element, items: ReadonlyArray<{ node: Element; text: string }>): Element {
   const prose = items.filter((i) => !/^H\d$/.test(i.node.tagName));
   const size = (root: Element) => prose.reduce((n, i) => n + (root.contains(i.node) ? i.text.length : 0), 0);
   const total = size(body);
-  for (const selector of ['article', 'main,[role=main]']) {
+  for (const [selector, share] of [['article', 0.7], ['main,[role=main]', 0.5]] as const) {
     const best = [...body.querySelectorAll(selector)].map((root) => ({ root, size: size(root) })).sort((a, b) => b.size - a.size)[0];
-    if (best && best.size >= total * 0.4) return best.root;
+    if (best && best.size >= total * share) return best.root;
   }
   const scores = new Map<Element, number>();
   for (const { node, text } of prose) {
     let weight = text.length;
     for (let p = node.parentElement; p && weight > 1; p = p.parentElement, weight /= 2) scores.set(p, (scores.get(p) ?? 0) + weight);
   }
-  return [...scores].sort((a, b) => b[1] - a[1])[0]?.[0] ?? body;
+  let root = [...scores].sort((a, b) => b[1] - a[1])[0]?.[0] ?? body;
+  // An article cut into sections: move up while the parent adds a real share of text.
+  for (let p = root.parentElement; p && body.contains(p); p = p.parentElement) if (size(p) >= size(root) * 1.15) root = p;
+  return root;
 }

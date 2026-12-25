@@ -14,7 +14,7 @@ type State =
   | { step: 'idle'; message: string | null; offerSelection: boolean }
   | { step: 'confirm'; scope: Scope; blocks: Block[]; message: string | null }
   | { step: 'running'; done: number; total: number }
-  | { step: 'done'; reply: SummaryReply };
+  | { step: 'done'; reply: SummaryReply; scope: Scope; words: number };
 
 const IDLE: State = { step: 'idle', message: null, offerSelection: false };
 
@@ -42,7 +42,7 @@ export function SummaryView(props: ViewProps) {
     const plan = planSummary(blocks);
     setState({ step: 'running', done: 0, total: plan.requests });
     try {
-      setState({ step: 'done', reply: await send<SummaryReply>({ type: 'summarize', tabId, scope, contentHash: plan.hash }) });
+      setState({ step: 'done', scope, words: wordCount(blocks), reply: await send<SummaryReply>({ type: 'summarize', tabId, scope, contentHash: plan.hash }) });
     } catch (error) {
       const code = error instanceof Error ? error.message : '';
       if (code === 'changed') setState({ step: 'idle', message: t('summary_changed'), offerSelection: false });
@@ -65,7 +65,7 @@ export function SummaryView(props: ViewProps) {
     return (
       <section className="summary">
         <h2>{t(state.scope === 'article' ? 'summary_prepare' : 'summary_prepare_selection')}</h2>
-        <p>{t('summary_scope', { blocks: state.blocks.length, words: wordCount(state.blocks), requests: plan.requests })}</p>
+        <p>{t(state.scope === 'article' ? 'summary_scope' : 'summary_scope_selection', { blocks: state.blocks.length, words: wordCount(state.blocks), requests: plan.requests })}</p>
         {ready ? (
           <p>{t('summary_scope_model', { model: online.summaryModel })}<br />
             {cost === null ? t('summary_estimate_unknown', { tokens }) : t('summary_estimate', { tokens, usd: cost.toFixed(4) })}</p>
@@ -85,6 +85,7 @@ export function SummaryView(props: ViewProps) {
     const { summary, fromCache } = state.reply;
     return (
       <section className="summary">
+        <p className="hint">{t(state.scope === 'article' ? 'summary_of_article' : 'summary_of_selection', { words: state.words })}</p>
         <h2>{t('summary_main_idea')}</h2>
         <div>
           <p className="idea" lang={summary.nativeLang}>{summary.mainIdea.native}</p>
@@ -122,6 +123,7 @@ export function SummaryView(props: ViewProps) {
         <button type="button" className={state.offerSelection ? 'secondary' : 'primary'} onClick={() => void prepare('article')}>{t('summary_prepare')}</button>
         <button type="button" className={state.offerSelection ? 'primary' : 'secondary'} onClick={() => void prepare('selection')}>{t('summary_prepare_selection')}</button>
       </div>
+      {!ready && hasKey !== null && <p className="hint">{t('summary_needs_online')} <button type="button" className="link" onClick={() => void chrome.runtime.openOptionsPage()}>{t('settings')}</button></p>}
       {state.message && <p className="warn" role="alert">{state.message}</p>}
     </section>
   );

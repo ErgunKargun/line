@@ -39,11 +39,13 @@ beforeEach(async () => {
 describe('summary answers', () => {
   const ids = new Set(['p-1']);
   const limits = { min: 0, max: 5 };
-  it('rejects ids that were not sent, extra fields and too many points', () => {
+  it('rejects ids that were not sent and extra fields, trims extra points', () => {
     expect(validateSummary(summaryOf([point('p-1')]), ids, limits)).not.toBeNull();
     expect(validateSummary(summaryOf([point('p-1'), point('p-9')]), ids, limits)).toBeNull();
     expect(validateSummary({ ...summaryOf([]), extra: 1 }, ids, limits)).toBeNull();
-    expect(validateSummary(summaryOf([point('p-1')]), ids, { min: 0, max: 0 })).toBeNull();
+    expect(validateSummary(summaryOf([point('p-1'), point('p-1')]), ids, { min: 0, max: 1 })!.points).toHaveLength(1);
+    expect(validateSummary(summaryOf([point('p-1'), point('p-9')]), ids, { min: 0, max: 1 })).toBeNull();
+    expect(validateSummary(summaryOf([]), ids, { min: 3, max: 5 })).toBeNull();
     expect(validateSummary(summaryOf([{ ...point('p-1'), sourceIds: [] }]), ids, limits)).toBeNull();
   });
 

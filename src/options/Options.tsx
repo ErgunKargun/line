@@ -41,8 +41,12 @@ export function Options() {
       <Data {...props} />
       <section>
         <h2>{t('section_about')}</h2>
-        <p>{t('about_glossary')}</p>
-        <p>{t('about_wordnet')} <a href={chrome.runtime.getURL('wordnet/LICENSE.txt')} target="_blank" rel="noreferrer">LICENSE</a></p>
+        <p>{t('about_what')}</p>
+        <p>{t('about_how')}</p>
+        <p className="hint">
+          {t('about_sources')} <a href={chrome.runtime.getURL('dictionary/LICENSE.txt')} target="_blank" rel="noreferrer">{t('about_license_dictionary')}</a>,{' '}
+          <a href={chrome.runtime.getURL('wordnet/LICENSE.txt')} target="_blank" rel="noreferrer">{t('about_license_wordnet')}</a>
+        </p>
         <p className="hint">{t('shortcuts')}</p>
       </section>
       <div role="status">{saved && <span className="saved">{t('settings_saved')}</span>}</div>

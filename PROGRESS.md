@@ -2,7 +2,7 @@
 
 Yeni oturum buradan başlar. Son güncelleme: 25 Aralık 2026.
 
-**İlk eksik adım:** README'deki "Elle doğrulanacaklar" listesinin gerçek Chrome'da denenmesi. Kodda bilinen eksik P0 veya P1 maddesi yok.
+**İlk eksik adım:** mağaza başvurusu (`store/BASVURU.md`). Ondan önce README'deki "Elle doğrulanacaklar" listesi gerçek Chrome'da denenmeli. Kodda bilinen eksik P0 veya P1 maddesi yok.
 
 ## Durum
 
@@ -11,18 +11,20 @@ Yeni oturum buradan başlar. Son güncelleme: 25 Aralık 2026.
 | İlk çalışan akış | Tamam |
 | P0: okuma, defter, ayarlar, yedek, sağlayıcılar | Tamam |
 | P1: Hatırlıyor musun? | Tamam |
-| P1: Özet | Tamam (yalnızca sahte sunucuyla denendi) |
+| P1: Özet (yazının tamamı) | Tamam (yalnızca sahte sunucuyla denendi) |
+| 0.2.0: her tür metin için genel sözlük | Tamam |
+| Mağaza metinleri, görseller, gizlilik politikası | Hazır, gönderilmedi |
 
-## Son test sonuçları (sürüm 0.1.0)
+## Son test sonuçları (sürüm 0.2.0)
 
 Hepsi Linux'ta, Chromium 159 ve Node 22 ile çalıştı.
 
 | Paket | Sonuç |
 |---|---|
 | Tip denetimi | Temiz |
-| Birim (`npm test`) | 106 / 106 |
+| Birim (`npm test`) | 137 / 137 |
 | Tarayıcı: ilk akış, kabul senaryoları | 21 / 21 |
-| Tarayıcı: tekrar ve özet | 4 / 4 |
+| Tarayıcı: genel metin, tekrar ve özet | 6 / 6 |
 | Tarayıcı: izin ve gerçek yan panel | 2 / 2 |
 | Tarayıcı: performans | 1 / 1 |
 | Ekran görüntüleri (açık/koyu, 320 ve 440 px) | Yatay taşma yok |
@@ -31,10 +33,10 @@ Hepsi Linux'ta, Chromium 159 ve Node 22 ile çalıştı.
 
 | Ölçü (p95) | Sonuç | Hedef |
 |---|---|---|
-| Çift tıktan ilk görsel yanıta | 14,6 ms | 100 ms |
-| Yerel kart | 30,1 ms | 150 ms |
-| Üzerine gelince kart (250 ms bekleme hariç) | 8,6 ms | 150 ms |
-| Defterde arama (tek ölçüm) | 33,4 ms | yok |
+| Çift tıktan ilk görsel yanıta | 12,8 ms | 100 ms |
+| Yerel kart | 36,8 ms | 150 ms |
+| Üzerine gelince kart (250 ms bekleme hariç) | 12,5 ms | 150 ms |
+| Defterde arama (tek ölçüm) | 40,5 ms | yok |
 
 ## Nasıl doğrulandı?
 
@@ -53,7 +55,9 @@ Hepsi Linux'ta, Chromium 159 ve Node 22 ile çalıştı.
 
 ## Kararlar
 
-- WordNet 3.1 `wordnet-db` paketinden alınır; genel İngilizce–Türkçe sözlük eklenmedi.
+- WordNet 3.1 `wordnet-db` paketinden alınır.
+- Genel sözlük `@langle/en-tr` paketinin sabitlenmiş sürümünden derlenir (yalnızca veri, CC BY-SA 4.0). FreeDict elendi: veri kalitesi düşük ve GPL.
+- Teknik anlam yalnızca cümlede kanıt varsa öne geçer.
 - Yerel özet zinciri eklenmedi; gerekçe README'de.
 - Anahtar yalnızca oturumluk saklanır.
 - Yarım kalan ücretli istek kendiliğinden tekrarlanmaz; kart "belirsiz" der, kullanıcı yeniden ister.
@@ -66,5 +70,6 @@ Hepsi Linux'ta, Chromium 159 ve Node 22 ile çalıştı.
 | `src/background` | Yazma işleri, izinler, özetleyici |
 | `src/content` | Sayfadaki seçim, işaret, kart, metin çıkarma |
 | `src/panel`, `src/options` | React arayüzleri |
-| `src/providers` | Teknik sözlük, WordNet, Chrome AI, OpenRouter |
+| `src/providers` | Sözlük, teknik sözlük, WordNet, Chrome AI, OpenRouter |
 | `tests` | `unit`, `e2e` |
+| `store` | Mağaza metinleri ve görselleri |

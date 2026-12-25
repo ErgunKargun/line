@@ -261,7 +261,10 @@ export default defineBackground(() => {
     await buildMenus();
     await syncSites(await loadSettings());
   };
-  chrome.runtime.onInstalled.addListener(() => void setUp());
+  chrome.runtime.onInstalled.addListener(({ reason }) => {
+    void setUp();
+    if (reason === 'update') void services.then(({ notebook }) => notebook.refill());
+  });
   chrome.runtime.onStartup.addListener(() => void setUp());
 
   onSettings((settings) => {

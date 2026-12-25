@@ -5,7 +5,7 @@ import { parseSettings } from '../../src/core/settings';
 import { DAY, schedule } from '../../src/core/srs';
 import { Notebook } from '../../src/background/notebook';
 import { Store } from '../../src/db/store';
-import { setWordNetLoader } from '../../src/providers/wordnet';
+import { setShardLoader } from '../../src/providers/shards';
 
 const T0 = Date.UTC(2026, 0, 1);
 let clock = T0;
@@ -21,7 +21,7 @@ const save = (surface: string, sentence: string, declaredLang = 'en', url = 'htt
 beforeEach(async () => {
   clock = T0;
   settings = parseSettings({});
-  setWordNetLoader(async () => ({}));
+  setShardLoader(async () => ({}));
   store = await Store.open(`r${++n}`, () => clock);
   notebook = new Notebook({ store, settings: async () => settings, apiKey: async () => '', onlineAllowed: async () => false, changed: () => undefined });
 });

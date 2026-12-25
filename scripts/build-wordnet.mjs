@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 const require = createRequire(import.meta.url);
 const root = dirname(require.resolve('wordnet-db/package.json'));
 const out = new URL('../public/wordnet/', import.meta.url).pathname;
-const VERSION = '3.1-2';
+const VERSION = '3.1-3';
 if (existsSync(join(out, 'version.txt')) && readFileSync(join(out, 'version.txt'), 'utf8') === VERSION && !process.argv.includes('--force')) process.exit(0);
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
@@ -30,9 +30,7 @@ for (const [tag, file] of Object.entries(POS)) {
     if (!/^[a-z]/.test(lemma)) continue;
     const pointers = Number(f[3]);
     const tagged = Number(f[5 + pointers]);
-    // The reader handles technical prose, so computing senses lead; WordNet's frequency order follows.
-    const computing = (g) => (/^\((computer science|computing|telecommunication)/.test(g) ? 0 : 1);
-    const senses = f.slice(6 + pointers).map((o) => gloss(Number(o))).sort((a, b) => computing(a) - computing(b)).slice(0, MAX_PER_POS);
+    const senses = f.slice(6 + pointers).map((o) => gloss(Number(o))).slice(0, MAX_PER_POS);
     const entry = words.get(lemma) ?? [];
     entry.push([tag, tagged, Number(f[2]), ...senses]);
     words.set(lemma, entry);

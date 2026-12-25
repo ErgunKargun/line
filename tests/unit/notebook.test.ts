@@ -8,7 +8,7 @@ import { filterEntries, NO_FILTERS } from '../../src/core/filter';
 import { parseSettings, type Settings } from '../../src/core/settings';
 import { DAY } from '../../src/core/srs';
 import { Store } from '../../src/db/store';
-import { setWordNetLoader } from '../../src/providers/wordnet';
+import { setShardLoader } from '../../src/providers/shards';
 
 let store: Store;
 let notebook: Notebook;
@@ -40,7 +40,7 @@ const settle = () => vi.waitFor(async () => expect((await store.all()).flatMap((
 const make = () => new Notebook({ store, settings: async () => settings, apiKey: async () => 'sk-test', onlineAllowed: async () => true, changed: () => undefined, fetchFn: fetchFn as unknown as typeof fetch });
 
 beforeEach(async () => {
-  setWordNetLoader(async (path) => JSON.parse(await readFile(new URL(`../../public/${path}`, import.meta.url), 'utf8')));
+  setShardLoader(async (path) => JSON.parse(await readFile(new URL(`../../public/${path}`, import.meta.url), 'utf8')));
   clock = Date.UTC(2026, 0, 1);
   dbName = `t${++n}`;
   store = await Store.open(dbName, () => clock);
@@ -99,7 +99,7 @@ describe('saving', () => {
   });
 
   it('gives an English definition from WordNet and says the translation is missing', async () => {
-    const card = await notebook.save(pick('thorough', 'The author gives a thorough explanation.'));
+    const card = await notebook.save(pick('perspicuous', 'The author gives a perspicuous explanation.'));
     expect(card.translation).toBeNull();
     expect(card.learningDefinition).toMatchObject({ lang: 'en', source: 'wordnet' });
     expect(card.enrichment.state).toBe('partial');

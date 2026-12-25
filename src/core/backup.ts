@@ -6,7 +6,7 @@ export const BACKUP_FORMAT = 1;
 const text = z.string().max(4000);
 const id = z.string().min(1).max(100);
 const time = z.number().int().nonnegative();
-const source = z.enum(['manual', 'glossary', 'wordnet', 'chrome-translator', 'openrouter']);
+const source = z.enum(['manual', 'glossary', 'dictionary', 'wordnet', 'chrome-translator', 'openrouter']);
 const lang = z.string().regex(/^[a-z]{2,3}$/);
 
 const word = z.object({

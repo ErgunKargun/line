@@ -63,7 +63,8 @@ for (const theme of ['light', 'dark'] as const) {
     for (const width of [320, 440]) {
       const panel = await satir.panel(page, { width, height: 760 });
       await panel.getByRole('tab', { name: 'Özet' }).click();
-      await panel.getByRole('button', { name: 'Bu yazıyı özetle' }).click();
+      await panel.screenshot({ path: `${out}/summary-start-${theme}-${width}.png` });
+      await panel.getByRole('button', { name: 'Yazının tamamını özetle' }).click();
       await panel.screenshot({ path: `${out}/summary0-${theme}-${width}.png` });
       await panel.getByRole('button', { name: 'Gönder ve özetle' }).click();
       await expect(panel.locator('.pair')).toHaveCount(3);

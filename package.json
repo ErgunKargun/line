@@ -1,15 +1,15 @@
 {
   "name": "satir",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "Satır: teknik metinlerle dil öğrenmek için Chrome eklentisi",
+  "description": "Satır: internette okuyarak dil öğrenmek için Chrome eklentisi",
   "scripts": {
     "postinstall": "wxt prepare",
-    "wordnet": "node scripts/build-wordnet.mjs",
-    "dev": "npm run wordnet && wxt",
-    "build": "npm run wordnet && wxt build",
-    "zip": "npm run wordnet && wxt zip",
+    "dictionaries": "node scripts/build-wordnet.mjs && node scripts/build-dictionary.mjs",
+    "dev": "npm run dictionaries && wxt",
+    "build": "npm run dictionaries && wxt build",
+    "zip": "npm run dictionaries && wxt zip",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test --trace off",
@@ -17,6 +17,7 @@
     "check": "npm run typecheck && npm test && npm run build && npm run test:e2e"
   },
   "devDependencies": {
+    "@langle/en-tr": "2026.1224.2",
     "@playwright/test": "1.63.0",
     "@types/chrome": "^0.3.10",
     "@types/node": "^26.6.12",

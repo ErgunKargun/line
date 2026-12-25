@@ -1,4 +1,4 @@
-export type FieldSource = 'manual' | 'glossary' | 'wordnet' | 'chrome-translator' | 'openrouter';
+export type FieldSource = 'manual' | 'glossary' | 'dictionary' | 'wordnet' | 'chrome-translator' | 'openrouter';
 
 /** Provider contract. Providers never return ids, page positions or source quotes. */
 export interface Lookup {

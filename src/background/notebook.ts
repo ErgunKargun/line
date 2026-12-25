@@ -10,6 +10,7 @@ import { findInGlossary, glossaryById, rankByContext, supportsGlossary } from '.
 import {
   estimateCost, estimateTokens, LOOKUP_SCHEMA_VERSION, lookupPayload, lookupWord, ProviderError, type LookupRequest, type Usage,
 } from '../providers/openrouter';
+import { definitionsFor, dictionaryPhrase, findInDictionary, orderSenses, supportsDictionary, type DictionaryHit, type DictionarySense } from '../providers/dictionary';
 import { findInWordNet } from '../providers/wordnet';
 import { composeCard, glossaryTranslation, savedCard } from './card';
 
@@ -44,6 +45,20 @@ interface Local {
 const emptySense = (senseKey: string): SenseInput => ({
   senseKey, translation: null, translationSource: null, definitions: [], partOfSpeech: null, domain: null, alternatives: [], metaSource: null,
 });
+
+/** One dictionary meaning, with the remaining ones kept as choices. */
+async function dictionarySense(hit: DictionaryHit, ordered: readonly DictionarySense[], pick: DictionarySense, dir: Direction): Promise<{ sense: SenseInput; sure: boolean }> {
+  const english = dir.sourceLang === 'en' ? hit.lemma : pick.translation;
+  const { definitions, sure } = await definitionsFor(pick, english, dir.sourceLang);
+  const sense: SenseInput = {
+    ...emptySense(`b:${pick.partOfSpeech}:${pick.translation}`),
+    translation: pick.translation, translationSource: 'dictionary',
+    definitions: definitions.map((d): Definition => ({ lang: 'en', ...d })),
+    partOfSpeech: pick.partOfSpeech || null, metaSource: 'dictionary',
+    alternatives: ordered.filter((s) => s !== pick).map((s) => ({ translation: s.translation, cue: s.gloss ?? s.partOfSpeech })),
+  };
+  return { sense, sure };
+}
 
 function glossarySense(g: GlossaryEntry, dir: Direction): SenseInput {
   const translated = supportsGlossary(dir);
@@ -84,6 +99,8 @@ export class Notebook {
     const written = normalize(surface, dir.sourceLang);
     const hit = findInGlossary(surface, dir.sourceLang);
     if (hit) return { normalized: normalize(hit.lemma, dir.sourceLang), lemma: hit.lemma };
+    const general = supportsDictionary(dir) ? await findInDictionary(surface, dir.sourceLang) : null;
+    if (general?.trust) return { normalized: normalize(general.lemma, dir.sourceLang), lemma: general.lemma };
     if (dir.sourceLang === 'en') {
       const wn = await findInWordNet(surface).catch(() => null);
       if (wn) return { normalized: wn.lemma, lemma: wn.lemma };
@@ -93,9 +110,21 @@ export class Notebook {
     return { normalized: written, lemma: isAcronym ? surface : written };
   }
 
-  private async local(surface: string, sentence: string | null, dir: Direction, settings: Settings): Promise<Local> {
+  private async local(surface: string, sentence: string | null, dir: Direction, settings: Settings, known: readonly Sense[] = []): Promise<Local> {
     const none: Local = { sense: null, status: 'unresolved', contextNote: null, surfaceTranslation: null };
     const hit = findInGlossary(surface, dir.sourceLang);
+    const technical = hit && rankByContext(hit.entries, surface, sentence, dir.sourceLang).matched;
+    // A technical meaning needs evidence: this sentence, or the reader having met it before. Otherwise the everyday meaning leads.
+    const familiar = hit && known.some((s) => s.senseKey.startsWith('g:'));
+    const general = !technical && !familiar && supportsDictionary(dir) ? await findInDictionary(surface, dir.sourceLang) : null;
+    if (general && (general.trust || !hit)) {
+      const ordered = orderSenses(general, surface, sentence, dir.sourceLang);
+      const { sense, sure } = await dictionarySense(general, ordered, ordered[0]!, dir);
+      return {
+        ...none, sense,
+        status: ordered.length > 1 || hit || !sure ? 'ambiguous' : 'general',
+      };
+    }
     if (hit && (supportsGlossary(dir) || dir.sourceLang === 'en')) {
       const { ranked, matched } = rankByContext(hit.entries, surface, sentence, dir.sourceLang);
       const best = ranked[0]!;
@@ -124,13 +153,13 @@ export class Notebook {
     const { normalized, lemma } = await this.identify(input.surface, dir);
     const word = await this.deps.store.findWord(dir, normalized);
     const entry = word && (await this.deps.store.entry(word.id));
-    const local = await this.local(input.surface, input.sentence, dir, settings);
+    const local = await this.local(input.surface, input.sentence, dir, settings, entry?.senses);
     const sense: Sense | null = local.sense && { ...local.sense, id: '', wordId: '', createdAt: 0, updatedAt: 0 };
-    return {
+    return this.withPhrase({
       ...composeCard({ dir, surface: input.surface, lemma, sentence: input.sentence, sense, senses: entry?.senses ?? [] }, settings),
       wordId: null, encounterId: null, saved: false, surfaceTranslation: local.surfaceTranslation, contextNote: local.contextNote,
       senseStatus: local.status, selectionCount: 0, enrichment: { state: 'done', error: null }, fromOtherContext: false,
-    };
+    }, input.sentence);
   }
 
   /** Stores the selection first, then fills in the meaning. Resolves as soon as local data is in place. */
@@ -153,7 +182,12 @@ export class Notebook {
 
   async card(encounterId: string, liveSentence: string | null = null): Promise<CardModel | null> {
     const entry = await this.deps.store.entryByEncounter(encounterId);
-    return entry && savedCard(entry, entry.encounter, await this.deps.settings(), liveSentence);
+    if (!entry) return null;
+    return this.withPhrase(savedCard(entry, entry.encounter, await this.deps.settings(), liveSentence), entry.encounter.sentence ?? liveSentence);
+  }
+
+  private async withPhrase(card: CardModel, sentence: string | null): Promise<CardModel> {
+    return card.suggestedPhrase ? card : { ...card, suggestedPhrase: await dictionaryPhrase(card.surface, sentence, card.sourceLang) };
   }
 
   async cardForWord(wordId: string): Promise<CardModel | null> {
@@ -170,7 +204,7 @@ export class Notebook {
     const settings = await this.deps.settings();
     const { word, encounter } = entry;
     const sentence = encounter.sentence ?? liveSentence;
-    const local = await this.local(encounter.surface, sentence, word, settings);
+    const local = await this.local(encounter.surface, sentence, word, settings, entry.senses);
     const learning = learningLangOf(word, directionPrefs(settings));
     const complete = Boolean(local.sense && (local.sense.translation || word.sourceLang === word.targetLang) && local.sense.definitions.some((d) => d.lang === learning));
     const patch: EncounterPatch = {
@@ -302,6 +336,19 @@ export class Notebook {
     for (const id of await this.deps.store.recover()) await this.enrich(id, null).catch(() => undefined);
   }
 
+  /** Gives words saved without a translation one from the bundled sources. Local only; used after an update. */
+  async refill(): Promise<void> {
+    const settings = await this.deps.settings();
+    for (const { word, senses, encounters } of await this.deps.store.all()) {
+      if (!supportsDictionary(word)) continue;
+      for (const enc of encounters) {
+        if (enc.senseStatus === 'chosen' || ['pending', 'sent'].includes(enc.enrichment.state) || senses.find((s) => s.id === enc.senseId)?.translation) continue;
+        const local = await this.local(enc.surface, enc.sentence, word, settings);
+        if (local.sense?.translation) await this.deps.store.applySense(enc.id, local.sense, { status: local.status, state: local.sense.definitions.length ? 'done' : 'partial' });
+      }
+    }
+  }
+
   // ---- user decisions ------------------------------------------------------
 
   async choose(encounterId: string, ref: string): Promise<void> {
@@ -316,7 +363,11 @@ export class Notebook {
     }
     if (kind === 'a') {
       const alternative = current?.alternatives[Number(value)];
-      if (alternative) {
+      const general = alternative && current?.metaSource === 'dictionary' ? await findInDictionary(entry.encounter.surface, entry.word.sourceLang) : null;
+      const pick = general?.senses.find((s) => s.translation === alternative!.translation);
+      if (general && pick) {
+        await this.deps.store.chooseSense(encounterId, { sense: (await dictionarySense(general, general.senses, pick, entry.word)).sense });
+      } else if (alternative) {
         await this.deps.store.chooseSense(encounterId, {
           sense: {
             ...emptySense(manualSenseKey(alternative.translation, entry.word.targetLang)), translation: alternative.translation,

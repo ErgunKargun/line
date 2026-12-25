@@ -1,6 +1,6 @@
 {
   "extName": { "message": "Satır" },
-  "extDescription": { "message": "Teknik yazıları okurken kelimeleri yerinde anla, defterine al, sonra yardımsız hatırla." },
+  "extDescription": { "message": "İnternette okurken kelimeleri yerinde anla, defterine al, sonra yardımsız hatırla." },
   "actionTitle": { "message": "Satır panelini aç" },
   "commandAddSelection": { "message": "Seçimi deftere ekle" },
   "commandNextMark": { "message": "Sonraki işaretli kelimenin kartını aç" }

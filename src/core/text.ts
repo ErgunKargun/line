@@ -174,6 +174,18 @@ export function matchTurkishStem(form: string, stem: string): { plural: boolean;
   return null;
 }
 
+const TR_VERB = /^(?:y?[ae]bil)?(?:m[aeıiuü])?(?:[ıiuü]?yor|[dt][ıiuü]|m[ıiuü]ş|y?[ae]c[ae][kğ]|[ıiuüae]?r|z|m[ae]l[ıi]|s[ae]|y?[ıiuü]p|y?[ae]r[ae]k|m[ae]|[dt][ıiuü][kğ]|y?[ae]n)\p{L}*$/u;
+
+/** Infinitives an inflected Turkish verb can come from for a given stem, e.g. "gidiyor" + "gid" → "gitmek". */
+export function matchTurkishVerb(form: string, stem: string): string[] {
+  if (!form.startsWith(stem) || !TR_VERB.test(form.slice(stem.length))) return [];
+  const ending = /[aıou][^aeıioöuü]*$/.test(stem) ? 'mak' : 'mek';
+  const stems = stem.endsWith('d') ? [stem, stem.slice(0, -1) + 't'] : [stem];
+  // The vowel before -iyor narrows: "başlıyor" ← "başla".
+  if (/^yor/.test(form.slice(stem.length)) && /[ıiuü]$/.test(stem)) stems.push(stem.slice(0, -1) + (ending === 'mak' ? 'a' : 'e'));
+  return stems.map((s) => s + ending);
+}
+
 export function pluralizeEnglish(term: string): string {
   if (/[^aeiou]y$/.test(term)) return term.slice(0, -1) + 'ies';
   return /(s|x|z|ch|sh)$/.test(term) ? term + 'es' : term + 's';

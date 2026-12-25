@@ -1,0 +1,116 @@
+# Chrome Web Mağazası başvurusu
+
+Paneldeki alanlara sırayla kopyala. Panel: https://chrome.google.com/webstore/devconsole
+
+## Göndermeden önce
+
+- [ ] README'deki "Elle doğrulanacaklar" adımlarını kendi Chrome'unda dene.
+- [ ] `store/images/4-ozet.png` içindeki özet, yerel örnek sayfa için elle yazılmış örnek bir yanıttır. Gerçek anahtarla aldığın bir özetin görüntüsüyle değiştir veya bu görseli yükleme.
+- [ ] Gizlilik politikası bağlantısının açıldığını gizli pencerede kontrol et (`PRIVACY.md` master'da olmalı).
+
+## Paket
+
+`release/satir-0.2.0-chrome.zip`
+
+## Mağaza girişi
+
+**Dil:** Türkçe. İngilizce metni aynı sayfada ikinci dil olarak ekleyebilirsin.
+
+**Kategori:** Eğitim (Education)
+
+**Açıklama (Türkçe):**
+
+> İnternette okurken bilmediğin kelimeye çift tıkla: Türkçesini ve İngilizce tanımını yerinde gör, kelime defterine eklensin.
+>
+> Haber, blog, bilim, tarih, yemek tarifi, teknik yazı… Satır her tür metinde çalışır.
+>
+> • İngilizce ↔ Türkçe sözlük pakette gelir, internetsiz çalışır
+> • "Give up" gibi kalıpları tanır ve önerir
+> • Birden çok anlamı olan kelimelerde diğer anlamları da gösterir
+> • Yan panelde bu yazıdan kaydettiğin kelimeler ve bütün defterin
+> • "Hatırlıyor musun?": kelimeler kendi cümlesinde sorulur, tekrar tarihi buna göre belirlenir
+> • Yazının tamamının iki dilde özeti (isteğe bağlı, kendi OpenRouter anahtarınla)
+> • JSON yedeği ve CSV dışa aktarma
+>
+> Hesap açmazsın. Defterin yalnızca senin cihazında durur. Satır sadece simgesine bastığın sekmede veya izin verdiğin sitelerde çalışır.
+>
+> OpenRouter özellikleri kapalı gelir. Açarsan kendi anahtarını girersin ve kullanım ücretini OpenRouter'a sen ödersin.
+>
+> Sözlük verisi: Wiktionary katkıcıları (CC BY-SA 4.0) ve WordNet 3.1, © Princeton University.
+
+**Description (English):**
+
+> Double-click a word while reading online to see its Turkish meaning and English definition in place, and keep it in your notebook.
+>
+> News, blogs, science, history, recipes, technical articles: Satır works on any kind of text.
+>
+> • Includes an English ↔ Turkish dictionary that works offline
+> • Recognises phrases such as "give up"
+> • Shows the other meanings when a word has several
+> • Side panel with the words from this article and your whole notebook
+> • Reviews words in their original sentence and sets the next date from your answer
+> • Summary of the whole article in two languages (optional, with your own OpenRouter key)
+> • JSON backup and CSV export
+>
+> No account. Your notebook stays on your device. Satır runs only in the tab where you click its icon, or on sites you allow.
+>
+> OpenRouter features are off by default. If you turn them on, you enter your own key and pay OpenRouter for usage.
+>
+> Dictionary data: Wiktionary contributors (CC BY-SA 4.0) and WordNet 3.1, © Princeton University.
+
+**Görseller:**
+
+| Alan | Dosya |
+|---|---|
+| Mağaza simgesi 128×128 | `public/icon/128.png` |
+| Ekran görüntüleri 1280×800 | `store/images/1-anlam.png` … `5-turkce.png` |
+| Küçük tanıtım görseli 440×280 | `store/images/tanitim-440x280.png` |
+
+**Destek adresi:** https://github.com/ErgunKargun/line/issues
+
+## Gizlilik sekmesi
+
+İnceleme ekibi için İngilizce yapıştır.
+
+**Single purpose:**
+
+> Satır helps people learn vocabulary from the web pages they read: it explains a selected word in place, saves it to a local notebook and helps the user review it.
+
+**Permission justifications:**
+
+| Alan | Metin |
+|---|---|
+| activeTab | Reads the page only after the user clicks the Satır icon, so a double-clicked word and its sentence can be explained and highlighted there. |
+| scripting | Injects the bundled reading script into the tab the user activated, and registers it for sites the user explicitly allowed. |
+| storage | Keeps the user's settings on the device and the optional API key for the browser session. |
+| sidePanel | Shows the word list, notebook, review and summary next to the page. |
+| contextMenus | Adds a menu item for saving the selected text. |
+| Host permissions (optional) | No site access is granted at install. A site is requested only when the user chooses "Always on for this site". openrouter.ai is requested only when the user turns on the optional online features. |
+
+**Remote code:** No, I am not using remote code. (Eklenti yalnızca veri yanıtı alır; dışarıdan kod çalıştırmaz.)
+
+**Data usage.** Şunları işaretle:
+
+- **Website content:** seçilen metin ve cümle saklanır; kullanıcı açarsa OpenRouter'a gider
+- **Web history:** kelimenin kaydedildiği sayfanın adresi ve başlığı yalnızca cihazda saklanır
+- **Authentication information:** kullanıcının kendi OpenRouter anahtarı
+
+Alttaki üç beyanı (veri satmama, amaç dışı kullanmama, kredi için kullanmama) işaretle; üçü de doğru.
+
+**Privacy policy URL:** https://github.com/ErgunKargun/line/blob/master/PRIVACY.md
+
+## Dağıtım
+
+Ücretsiz. Görünürlük için önce **Liste dışı (Unlisted)** öneririm; bağlantıyı verdiğin herkes kurabilir.
+
+## İnceleme notu (Test instructions)
+
+> No account is needed. Open any English article, click the Satır toolbar icon, then double-click a word. A card with its Turkish meaning appears and the word is listed in the side panel. OpenRouter features are optional, off by default and need the tester's own key.
+
+## Yeni sürüm yayınlamak
+
+1. `package.json` içindeki `version` değerini yükselt.
+2. `npm run check`, ardından `npm run zip` çalıştır.
+3. Panelde aynı öğeye yeni ZIP'i yükle. Kullanıcılara güncelleme kendiliğinden gider.
+
+Görselleri yeniden üretmek için: `STORE=store/images npx playwright test store`

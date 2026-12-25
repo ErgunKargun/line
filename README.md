@@ -1,6 +1,6 @@
 # Satır
 
-İnternette okurken kelimeye çift tıkla; anlamı bu cümleye göre gör, defterine eklensin, kaybolmasın.
+İnternette okurken kelimeye çift tıkla; anlamını yerinde gör, defterine eklensin, kaybolmasın. Haber, blog, bilim, tarih, yemek, yazılım: her tür metinde çalışır.
 
 Satır bağımsız bir Chrome eklentisidir (Manifest V3, Chrome 138+). Hesabı ve sunucusu yoktur. Defter yalnızca bu cihazda, eklentinin kendi IndexedDB alanında durur.
 
@@ -8,7 +8,7 @@ Satır bağımsız bir Chrome eklentisidir (Manifest V3, Chrome 138+). Hesabı v
 
 ### Hazır paketle
 
-1. `release/satir-0.1.0-chrome.zip` dosyasını kalıcı bir klasöre aç.
+1. `release/satir-0.2.0-chrome.zip` dosyasını kalıcı bir klasöre aç.
 2. Chrome'da `chrome://extensions` adresine git, sağ üstten **Geliştirici modu**'nu aç.
 3. **Paketlenmemiş öğe yükle**'ye bas ve açtığın klasörü seç.
 4. Araç çubuğundaki yapboz simgesinden Satır'ı sabitle.
@@ -43,6 +43,7 @@ npm run demo
 4. **Escape** ile kapat, fareyi kelimenin üzerinde beklet: aynı kart ağa çıkmadan yeniden gelir.
 5. Üstteki *Network jitter* bağlantısına git, simgeye yeniden bas ve oradaki *jitter*'a çift tıkla: bu kez ağdaki anlamı görünür.
 6. İki ila sekiz kelime seçersen **İfadeyi ekle** düğmesi çıkar. Örnek: *at least once*.
+7. Gündelik bir metin için `http://127.0.0.1:4173/general.html` sayfasını dene: *harvest*, *reluctant*, *gave up*.
 
 Kendi okuduğun yazılarda da aynı simgeye basman yeterli. Hep açık kalmasını istediğin sitede paneldeki **Bu sitede hep açık**'ı kullan; Chrome ayrıca izin sorar.
 
@@ -57,16 +58,19 @@ Kısayollar `chrome://extensions/shortcuts` sayfasından değişir. Seçime sağ
 
 ## Neyi, nereden buluyor?
 
-Sıra hep aynıdır: defter → teknik sözlük → WordNet → (açtıysan) Chrome çevirisi veya OpenRouter.
+Önce defterine, sonra paketteki sözlüklere bakar. OpenRouter'ı veya Chrome çevirisini açtıysan sonra onları kullanır.
 
 | Kaynak | Kapsam | Ağ |
 |---|---|---|
-| **Teknik sözlük** | 73 İngilizce ↔ Türkçe terim: eşzamanlılık, ağ, veritabanı, dağıtık sistemler, API. Genel sözlük değildir. | Yok |
-| **WordNet 3.1** | 147.145 İngilizce kelimenin İngilizce tanımı. Türkçe karşılık vermez; anlamı cümleye göre seçmez, bu yüzden "birden çok anlamı olabilir" der. | Yok |
-| **Chrome çevirisi** | Cihaz üzerinde çeviri. Dil paketi Ayarlar'dan bir kez indirilir. Panel veya ayarlar sayfası açıkken çalışır; Chrome arka planda izin vermez. | Yalnızca paket indirme |
+| **Sözlük** | Yaklaşık 46 bin İngilizce kelime ve kalıp, 48 bin Türkçe madde. Gündelik ve genel dil. | Yok |
+| **Teknik sözlük** | Yazılım terimleri için küçük bir ek. Yalnızca cümle teknikse veya terimi daha önce kaydettiysen öne geçer. | Yok |
+| **WordNet 3.1** | 147.145 İngilizce kelimenin İngilizce tanımı | Yok |
+| **Chrome çevirisi** | Sözlükte olmayanlar için cihaz üzerinde çeviri. Dil paketi Ayarlar'dan bir kez indirilir; panel veya ayarlar sayfası açıkken çalışır. | Yalnızca paket indirme |
 | **OpenRouter** | İsteğe bağlı. Cümleye göre çeviri, tanım ve özet. Kendi anahtarın ve ücretin. | Var |
 
-WordNet, Princeton University'nin izin veren lisansıyla dağıtılır; lisans pakettedir (`wordnet/LICENSE.txt`). Sözlükler `wordnet-db` npm paketinden derleme sırasında üretilir. Açık bir Türkçe–İngilizce genel sözlük eklenmedi.
+Paketteki sözlük, kelimenin çevresindeki sözcüklere bakarak anlamları sıralar ama doğru anlamı garanti etmez. Birden çok anlam varsa kart bunu söyler ve diğerlerini seçmene izin verir.
+
+**Lisanslar.** Sözlük verisi Wiktionary ve Vikisözlük'ten türetilmiş `@langle/en-tr` paketinden gelir; bazı anlamları ve sıralamayı yapay zekâ üretmiştir. Veri ve türetilen dosyalar CC BY-SA 4.0 lisanslıdır (`dictionary/LICENSE.txt`). WordNet, Princeton University'nin lisansıyla dağıtılır (`wordnet/LICENSE.txt`).
 
 ### OpenRouter'ı açmak
 
@@ -86,7 +90,9 @@ Karta bakmak yanıt sayılmaz.
 
 ## Özet
 
-**Özet** sekmesi OpenRouter ister ve yalnızca düğmeye basınca çalışır. Önce gönderilecek metni, istek sayısını, modeli ve tahmini tüketimi gösterir. Her madde kaynak paragrafa bağlıdır; yazıda olmayan bir paragrafa atıf yapan yanıt reddedilir. Sayı veya olumsuzluk iki dilde uyuşmazsa madde işaretlenir. Bu denetim basit bir ön kontroldür, çevirinin doğru olduğunu kanıtlamaz. Aynı yazı, dil çifti ve model için ikinci kez istek gitmez.
+**Özet** sekmesi yazının tamamını baştan sona özetler: bir ana fikir ve 3–5 önemli nokta, iki dilde. Kaydettiğin kelimelerle veya onların geçtiği paragrafla sınırlı değildir. Uzun yazıyı bölümlere ayırır, sonra tek özette birleştirir. İstersen yalnızca seçtiğin bölümü de özetletebilirsin.
+
+OpenRouter ister ve yalnızca düğmeye basınca çalışır. Önce gönderilecek metni, istek sayısını, modeli ve tahmini tüketimi gösterir. Her madde kaynak paragrafa bağlıdır; yazıda olmayan bir paragrafa atıf yapan yanıt reddedilir. Sayı veya olumsuzluk iki dilde uyuşmazsa madde işaretlenir. Bu denetim basit bir ön kontroldür, çevirinin doğru olduğunu kanıtlamaz. Aynı yazı, dil çifti ve model için ikinci kez istek gitmez.
 
 **Yerel özet neden yok?** Chrome'un yerel özetleyicisi paragraf kimliği döndürmüyor; maddeyi kaynağa bağlayamayız. Üzerine yerel çeviri eklemek sayı ve olumsuzluk hatalarını da biriktirir. Yerel genel model ise Türkçe çıktıyı desteklemiyor. Bu yüzden yerel zincir eklenmedi.
 
@@ -123,7 +129,7 @@ OpenRouter istekleri varsayılan olarak veri toplamayan sağlayıcılarla sını
 npm run check
 ```
 
-Bu komut tip denetimini, birim testlerini, derlemeyi ve tarayıcı testlerini çalıştırır. Tarayıcı testleri için bir kez `npx playwright install chromium` gerekir. OpenRouter yanıtları yerel bir sahte sunucudan gelir; ücretli çağrı yapılmaz. Son sonuçlar: [PROGRESS.md](PROGRESS.md).
+Bu komut tip denetimini, birim testlerini, derlemeyi ve tarayıcı testlerini çalıştırır. Tarayıcı testleri için bir kez `npx playwright install chromium` gerekir. OpenRouter yanıtları yerel bir sahte sunucudan gelir; ücretli çağrı yapılmaz. Son sonuçlar: [PROGRESS.md](PROGRESS.md). Mağaza başvurusu: [store/BASVURU.md](store/BASVURU.md). Gizlilik: [PRIVACY.md](PRIVACY.md).
 
 ## Elle doğrulanacaklar
 

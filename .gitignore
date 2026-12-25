@@ -2,6 +2,7 @@ node_modules/
 .output/
 .wxt/
 public/wordnet/
+public/dictionary/
 test-results/
 playwright-report/
 *.log
