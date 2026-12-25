@@ -28,6 +28,7 @@ export const en: Record<MessageKey, string> = {
   origin_notebook: 'from your notebook',
   fix_direction: 'Make it {from} → {to}',
   direction: 'Translation direction',
+  target_language: 'Target language',
   adjust: 'Change selection or direction',
   direction_apply: 'Apply',
   phrase_suggestion: 'Full phrase: {phrase}',

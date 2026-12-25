@@ -49,7 +49,8 @@ export class Reader {
   private leaveTimer = 0;
   private hovered: string | null = null;
   private pointer = { x: -1, y: -1, frame: 0 };
-  private lastDoubleClick = 0;
+  /** Text a double-click selected, so its own pointerup does not offer it as a phrase. */
+  private doubleClicked = '';
   private noticeTimer = 0;
   private stopped = false;
   readonly metrics: Metric[] = [];
@@ -63,8 +64,11 @@ export class Reader {
   }
 
   private measure(name: Metric['name'], since: number): void {
-    this.metrics.push({ name, ms: performance.now() - since });
-    if (this.metrics.length > 500) this.metrics.shift();
+    // After the next frame, so the figure includes style, layout and paint.
+    requestAnimationFrame(() => setTimeout(() => {
+      this.metrics.push({ name, ms: performance.now() - since });
+      if (this.metrics.length > 500) this.metrics.shift();
+    }));
   }
 
   private async ask<T>(message: Parameters<typeof send>[0]): Promise<T | null> {
@@ -154,7 +158,7 @@ export class Reader {
     if (!(target instanceof Element) || isExcluded(target, this.settings.inlineCode)) return;
     const picked = pickSelection(this.settings.inlineCode);
     if (!picked) return;
-    this.lastDoubleClick = performance.now();
+    this.doubleClicked = String(getSelection());
     this.add.hide();
     void this.capture(picked, { save: action === 'save', since: event.timeStamp });
   }
@@ -162,6 +166,7 @@ export class Reader {
   private onPointerDown(event: Event): void {
     if (!event.isTrusted || this.own(event)) return;
     this.add.hide();
+    this.doubleClicked = '';
     if (this.popover.open && !this.popover.pinned) this.popover.close();
   }
 
@@ -169,7 +174,7 @@ export class Reader {
     if (!event.isTrusted || this.own(event) || !this.docKey) return;
     // The browser settles the selection after the event; a double-click must also have had its turn.
     setTimeout(() => {
-      if (this.stopped || performance.now() - this.lastDoubleClick < 400) return;
+      if (this.stopped || (this.doubleClicked && String(getSelection()) === this.doubleClicked)) return;
       const picked = pickSelection(this.settings.inlineCode);
       if (!picked || picked.count < 2 || picked.count > MAX_WORDS) return this.add.hide();
       const rects = picked.range.getClientRects();

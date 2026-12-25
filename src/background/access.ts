@@ -20,7 +20,20 @@ export async function getGrant(tabId: number): Promise<Grant | null> {
   return ((await chrome.storage.session.get(key(tabId)))[key(tabId)] as Grant | undefined) ?? null;
 }
 const setGrant = (tabId: number, grant: Grant) => chrome.storage.session.set({ [key(tabId)]: grant });
-export const dropGrant = (tabId: number) => chrome.storage.session.remove(key(tabId));
+
+/** Runs read-then-write steps one after another; a page leaving and its successor arriving overlap otherwise. */
+let queue: Promise<unknown> = Promise.resolve();
+function exclusive<T>(step: () => Promise<T>): Promise<T> {
+  const run = queue.then(step, step);
+  queue = run.catch(() => undefined);
+  return run;
+}
+
+/** Forgets a tab. With `documentId`, only while that document still holds the grant. */
+export const dropGrant = (tabId: number, documentId?: string): Promise<void> =>
+  exclusive(async () => {
+    if (documentId === undefined || (await getGrant(tabId))?.documentId === documentId) await chrome.storage.session.remove(key(tabId));
+  });
 
 export async function grantedTabs(): Promise<Array<{ tabId: number; grant: Grant }>> {
   const all = await chrome.storage.session.get(null);
@@ -39,7 +52,7 @@ export async function toPage<T>(tabId: number, command: PageCommand): Promise<T 
   return chrome.tabs.sendMessage(tabId, command, { documentId: grant.documentId }).catch(() => undefined) as Promise<T | undefined>;
 }
 
-export async function stopTab(tabId: number): Promise<void> {
+async function stopTab(tabId: number): Promise<void> {
   await toPage(tabId, { type: 'stop' });
   await dropGrant(tabId);
 }
@@ -65,11 +78,12 @@ export type ActivationResult = 'started' | 'needs_click' | 'blocked' | 'unsuppor
 export async function activate(tabId: number, settings: Settings): Promise<ActivationResult> {
   const tab = await chrome.tabs.get(tabId).catch(() => null);
   if (!tab?.url) return 'needs_click';
-  if (!originPattern(tab.url)) return 'unsupported';
+  const { url } = tab;
+  if (!originPattern(url)) return 'unsupported';
   if (isBlocked(tab.url, settings.blocklist)) return 'blocked';
   const existing = await getGrant(tabId);
   if (existing?.documentId && (await toPage(tabId, { type: 'settings' })) === true) return 'started';
-  await setGrant(tabId, { mode: 'tab', documentId: null, origin: new URL(tab.url).origin, docKey: null, title: null, instance: null });
+  await exclusive(() => setGrant(tabId, { mode: 'tab', documentId: null, origin: new URL(url).origin, docKey: null, title: null, instance: null }));
   try {
     await chrome.scripting.executeScript({ target: { tabId }, files: [READER] });
     return 'started';
@@ -92,21 +106,28 @@ export async function verifySender(sender: chrome.runtime.MessageSender, setting
   const origin = new URL(url).origin;
   if (pageUrl && new URL(pageUrl).origin !== origin) return null;
   if (isBlocked(url, settings.blocklist)) return null;
-  const grant = await getGrant(tab.id);
+  const tabId = tab.id;
   const site = await hasSiteAccess(url);
   if (isHello) {
-    const invited = grant?.mode === 'tab' && grant.origin === origin && (grant.documentId === null || grant.documentId === documentId);
-    if (!invited && !site) return null;
-    await setGrant(tab.id, { mode: invited ? 'tab' : 'site', documentId, origin, docKey: null, title: null, instance: null });
-    return { tabId: tab.id, documentId };
+    return exclusive(async () => {
+      const grant = await getGrant(tabId);
+      const invited = grant?.mode === 'tab' && grant.origin === origin && (grant.documentId === null || grant.documentId === documentId);
+      if (!invited && !site) return null;
+      const known = grant?.documentId === documentId ? grant : null;
+      await setGrant(tabId, { mode: invited ? 'tab' : 'site', documentId, origin, docKey: known?.docKey ?? null, title: known?.title ?? null, instance: known?.instance ?? null });
+      return { tabId, documentId };
+    });
   }
+  const grant = await getGrant(tabId);
   if (grant?.documentId !== documentId || grant.origin !== origin) return null;
-  return grant.mode === 'tab' || site ? { tabId: tab.id, documentId } : null;
+  return grant.mode === 'tab' || site ? { tabId, documentId } : null;
 }
 
 export async function describeDocument(tabId: number, documentId: string, docKey: string, title: string, instance: string): Promise<void> {
-  const grant = await getGrant(tabId);
-  if (grant?.documentId === documentId) await setGrant(tabId, { ...grant, docKey, title, instance });
+  await exclusive(async () => {
+    const grant = await getGrant(tabId);
+    if (grant?.documentId === documentId) await setGrant(tabId, { ...grant, docKey, title, instance });
+  });
 }
 
 /** Keeps the registered reader in line with granted sites and the blocklist. */

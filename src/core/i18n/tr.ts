@@ -27,6 +27,7 @@ export const tr = {
   origin_notebook: 'defterinden',
   fix_direction: '{from} → {to} yap',
   direction: 'Çeviri yönü',
+  target_language: 'Hedef dil',
   adjust: 'Seçimi veya yönü değiştir',
   direction_apply: 'Uygula',
   phrase_suggestion: 'Tam ifade: {phrase}',

@@ -217,7 +217,7 @@ function directionPicker(card: CardModel, o: CardOptions): HTMLElement {
     return node;
   };
   const from = select(card.sourceLang, t('source_language'));
-  const to = select(card.targetLang, t('translation'));
+  const to = select(card.targetLang, t('target_language'));
   const form = el('form', '', from, '→', to, button(t('direction_apply'), () => o.actions.redirect!({ sourceLang: from.value, targetLang: to.value })));
   form.addEventListener('submit', (event) => event.preventDefault());
   form.setAttribute('aria-label', t('direction'));

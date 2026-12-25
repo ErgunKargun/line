@@ -277,7 +277,7 @@ export default defineBackground(() => {
       const grant = await getGrant(tabId);
       // A full navigation removes the reader; a route change keeps it.
       if (grant?.documentId && change.status === 'complete' && !(await toPage(tabId, { type: 'settings' }))) {
-        if ((await getGrant(tabId))?.documentId === grant.documentId) await dropGrant(tabId);
+        await dropGrant(tabId, grant.documentId);
       }
       tellPanels({ event: 'tab', tabId });
     })();

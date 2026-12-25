@@ -44,7 +44,7 @@ export class Satir {
   constructor(readonly context: BrowserContext, readonly id: string, public dir: string) {}
 
   async worker(): Promise<Worker> {
-    return this.context.serviceWorkers()[0] ?? this.context.waitForEvent('serviceworker');
+    return this.context.serviceWorkers().at(-1) ?? this.context.waitForEvent('serviceworker');
   }
 
   async tabId(page: Page): Promise<number> {
@@ -177,16 +177,18 @@ export class Satir {
     await this.setSettings({ online: { enabled: true, sendSentence: true, wordModel: 'test/word', summaryModel: 'test/summary', ...patch } });
   }
 
-  /** Ends the worker the way Chrome does, without reloading the extension. */
-  async stopWorker(): Promise<void> {
-    const page = this.context.pages()[0]!;
-    const cdp = await this.context.newCDPSession(page);
-    const browser = await this.context.browser()?.newBrowserCDPSession().catch(() => null);
-    const session = browser ?? cdp;
-    const { targetInfos } = await (session as any).send('Target.getTargets');
-    const target = targetInfos.find((t: any) => t.type === 'service_worker' && t.url.includes(this.id));
-    await (session as any).send('Target.closeTarget', { targetId: target.targetId });
-    await expect.poll(() => this.context.serviceWorkers().length).toBe(0);
+  /** Ends the worker the way Chrome does, without reloading the extension. Needs an extension page. */
+  async stopWorker(page: Page): Promise<void> {
+    await (await this.worker()).evaluate(() => { (globalThis as any).__stoppedByTest = true; });
+    const cdp: any = await this.context.newCDPSession(page);
+    const stopped = new Promise<void>((resolve) => cdp.on('ServiceWorker.workerVersionUpdated', (e: any) => {
+      if (e.versions.some((v: any) => v.runningStatus === 'stopped')) resolve();
+    }));
+    await cdp.send('ServiceWorker.enable');
+    await cdp.send('ServiceWorker.stopAllWorkers');
+    await stopped;
+    await page.evaluate(() => chrome.runtime.sendMessage({ type: 'cancel', encounterId: 'none' }));
+    await expect.poll(async () => (await this.worker()).evaluate(() => (globalThis as any).__stoppedByTest ?? false).catch(() => true)).toBe(false);
   }
 }
 
@@ -297,7 +299,7 @@ export const test = base.extend<Options & { openrouter: FakeOpenRouter; satir: S
     const context = await chromium.launchPersistentContext(join(dir, 'profile'), {
       channel: 'chromium', viewport: { width: 1000, height: 720 }, locale: 'tr-TR',
       args: [
-        `--disable-extensions-except=${extension}`, `--load-extension=${extension}`, '--no-proxy-server', '--ignore-certificate-errors',
+        `--disable-extensions-except=${extension}`, `--load-extension=${extension}`, '--no-proxy-server', '--enable-unsafe-extension-debugging', '--ignore-certificate-errors',
         `--host-resolver-rules=MAP openrouter.ai 127.0.0.1:${port}, MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost`,
       ],
     });

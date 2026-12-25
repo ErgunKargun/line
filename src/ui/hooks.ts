@@ -18,7 +18,11 @@ export function useSettings(): { settings: Settings | null; t: Translate; update
     document.documentElement.lang = settings.uiLang;
   }, [settings]);
   const t = useMemo(() => translator(settings?.uiLang ?? 'tr'), [settings?.uiLang]);
-  const update = useCallback(async (patch: Partial<Settings>) => setSettings(await saveSettings(patch)), []);
+  const update = useCallback(async (patch: Partial<Settings>) => {
+    // Show the choice at once; the stored value follows and wins.
+    setSettings((old) => old && { ...old, ...patch });
+    setSettings(await saveSettings(patch));
+  }, []);
   return { settings, t, update };
 }
 
