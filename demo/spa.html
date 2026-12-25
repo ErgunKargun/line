@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Route A</title><link rel="stylesheet" href="/style.css"></head>
+<body>
+<nav><button id="go-a">A</button> <button id="go-b">B</button></nav><main id="app"></main>
+<script>
+const routes = { "/spa.html": ["Route A", "Adding jitter spreads retries over time."], "/spa/b": ["Route B", "A shard holds one part of the database rows."] };
+function draw() { const [title, text] = routes[location.pathname] || routes["/spa.html"]; document.title = title; const p = document.createElement("p"); p.id = "lead"; p.textContent = text; document.getElementById("app").replaceChildren(p); }
+document.getElementById("go-a").onclick = () => { history.pushState({}, "", "/spa.html"); draw(); };
+document.getElementById("go-b").onclick = () => { history.pushState({}, "", "/spa/b"); draw(); };
+addEventListener("popstate", draw); draw();
+</script>
+</body></html>

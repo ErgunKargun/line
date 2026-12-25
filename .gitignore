@@ -1,0 +1,7 @@
+node_modules/
+.output/
+.wxt/
+public/wordnet/
+test-results/
+playwright-report/
+*.log

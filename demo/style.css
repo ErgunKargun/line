@@ -1,0 +1,4 @@
+:root { color-scheme: light dark; }
+body { max-width: 640px; margin: 48px auto; padding: 0 20px; font: 18px/1.7 Georgia, serif; background: Canvas; color: CanvasText; }
+nav, footer, .cookie, .comments, .ad { font: 14px/1.5 system-ui, sans-serif; }
+pre { overflow: auto; padding: 12px; background: color-mix(in srgb, CanvasText 8%, Canvas); }

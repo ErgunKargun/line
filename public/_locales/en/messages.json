@@ -1,0 +1,7 @@
+{
+  "extName": { "message": "Satır" },
+  "extDescription": { "message": "Understand words in place while reading technical articles, keep them, and recall them unaided." },
+  "actionTitle": { "message": "Open the Satır panel" },
+  "commandAddSelection": { "message": "Add the selection to the notebook" },
+  "commandNextMark": { "message": "Open the card of the next marked word" }
+}

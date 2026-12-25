@@ -1,0 +1,314 @@
+import { execFileSync } from 'node:child_process';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer, type Server } from 'node:https';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test as base, chromium, expect, type BrowserContext, type Page, type Worker } from '@playwright/test';
+
+export const SITE = 'http://127.0.0.1:4173';
+const BUILD = new URL('../../.output/chrome-mv3', import.meta.url).pathname;
+
+type Handler = (body: any, n: number) => { status?: number; headers?: Record<string, string>; json?: unknown; delay?: number; drop?: boolean };
+
+/** Local stand-in for openrouter.ai. Replies are test data, never recorded from the real service. */
+export class FakeOpenRouter {
+  readonly requests: Array<{ path: string; auth: string | undefined; body: any }> = [];
+  handler: Handler = () => ({ status: 500 });
+  constructor(readonly server: Server) {}
+  get chats() {
+    return this.requests.filter((r) => r.path.endsWith('/chat/completions'));
+  }
+}
+
+export const chatReply = (value: unknown, usage = { prompt_tokens: 100, completion_tokens: 50, cost: 0.0002 }) => ({
+  json: { choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: JSON.stringify(value) } }], usage },
+});
+
+export const lookupReply = (body: any, patch: Record<string, unknown> = {}) => {
+  const asked = JSON.parse(body.messages[1].content);
+  return chatReply({
+    surface: asked.selection, lemma: asked.selection, sourceLang: asked.sourceLang, targetLang: asked.targetLang, translation: 'TEST KARŞILIĞI',
+    definitions: asked.definitionLangs.map((lang: string) => ({ lang, text: `Test definition (${lang}).` })), partOfSpeech: 'adjective', domain: null,
+    contextNote: asked.sentence ? 'Test bağlam notu.' : null, alternatives: [], ambiguous: false, ...patch,
+  });
+};
+
+export interface CardInfo {
+  text: string;
+  rect: { x: number; y: number; width: number; height: number };
+  controls: Array<{ text: string; name: string; x: number; y: number }>;
+}
+
+export class Satir {
+  constructor(readonly context: BrowserContext, readonly id: string, public dir: string) {}
+
+  async worker(): Promise<Worker> {
+    return this.context.serviceWorkers()[0] ?? this.context.waitForEvent('serviceworker');
+  }
+
+  async tabId(page: Page): Promise<number> {
+    // Reached through an extension page so it also works while the worker is stopped.
+    const url = page.url();
+    return (await this.worker()).evaluate(async (u) => (await chrome.tabs.query({})).find((t) => t.url === u)!.id!, url);
+  }
+
+  async open(path: string): Promise<Page> {
+    const page = await this.context.newPage();
+    await page.goto(SITE + path);
+    await this.ready(page);
+    return page;
+  }
+
+  async ready(page: Page): Promise<void> {
+    await expect.poll(() => this.inReader(page, () => (globalThis as any).__satir?.active === true && Boolean((globalThis as any).__satir.docKey))).toBe(true);
+  }
+
+  async panel(page: Page, size = { width: 380, height: 760 }): Promise<Page> {
+    const panel = await this.context.newPage();
+    await panel.setViewportSize(size);
+    await panel.goto(`chrome-extension://${this.id}/sidepanel.html?tab=${await this.tabId(page)}`);
+    await panel.locator('main').waitFor();
+    return panel;
+  }
+
+  async options(): Promise<Page> {
+    const page = await this.context.newPage();
+    await page.goto(`chrome-extension://${this.id}/options.html`);
+    await page.locator('h1').waitFor();
+    return page;
+  }
+
+  /** Runs inside the reader's isolated world. */
+  async inReader<T, A = undefined>(page: Page, func: (arg: A) => T | Promise<T>, arg?: A): Promise<T> {
+    const tabId = await this.tabId(page);
+    return (await this.worker()).evaluate(
+      async ({ tabId, source, arg }) => {
+        const [r] = await chrome.scripting.executeScript({
+          target: { tabId }, args: [source, arg ?? null],
+          func: (s: string, a: unknown) => {
+            // Page CSP does not apply here, but eval is off; only pre-registered probes are allowed.
+            const probes: Record<string, (x: any) => unknown> = {
+              active: () => (globalThis as any).__satir?.active === true && Boolean((globalThis as any).__satir.docKey),
+              stats: () => (globalThis as any).__satir?.stats() ?? null,
+              metrics: () => (globalThis as any).__satir?.metrics ?? [],
+              clearMetrics: () => { (globalThis as any).__satir.metrics.length = 0; },
+              card: () => {
+                const host = document.querySelector('satir-card') as HTMLElement | null;
+                const root = host && (chrome as any).dom.openOrClosedShadowRoot(host);
+                const box = root?.querySelector('.box') as HTMLElement | null;
+                if (!box) return null;
+                const r = box.getBoundingClientRect();
+                return {
+                  text: box.innerText, rect: { x: r.x, y: r.y, width: r.width, height: r.height },
+                  controls: [...box.querySelectorAll('button,input,summary,select')].map((b) => {
+                    const c = b.getBoundingClientRect();
+                    return { text: (b as HTMLElement).innerText ?? '', name: b.getAttribute('aria-label') ?? '', x: c.x + c.width / 2, y: c.y + c.height / 2 };
+                  }),
+                };
+              },
+              scrollCard: () => {
+                const root = (chrome as any).dom.openOrClosedShadowRoot(document.querySelector('satir-card'));
+                const box = root.querySelector('.box');
+                box.scrollTop = box.scrollHeight;
+              },
+              add: () => {
+                const host = document.querySelector('satir-add') as HTMLElement | null;
+                const b = host && (chrome as any).dom.openOrClosedShadowRoot(host).querySelector('button');
+                if (!b) return null;
+                const c = b.getBoundingClientRect();
+                return { text: b.textContent, x: c.x + c.width / 2, y: c.y + c.height / 2 };
+              },
+              focusIn: () => {
+                const host = document.querySelector('satir-card');
+                return Boolean(host && (chrome as any).dom.openOrClosedShadowRoot(host).activeElement);
+              },
+            };
+            return probes[s]!(a);
+          },
+        });
+        return r!.result as any;
+      },
+      { tabId, source: probeName(func), arg },
+    );
+  }
+
+  card = (page: Page) => this.inReader(page, card) as Promise<CardInfo | null>;
+  cardText = async (page: Page) => (await this.card(page))?.text ?? '';
+
+  async clickCard(page: Page, label: string): Promise<void> {
+    await expect.poll(async () => (await this.card(page))?.controls.some((c) => c.text.includes(label) || c.name === label)).toBe(true);
+    let info = (await this.card(page))!;
+    let hit = info.controls.find((c) => c.text.includes(label) || c.name === label)!;
+    if (hit.y > info.rect.y + info.rect.height - 4) {
+      await this.inReader(page, scrollCard);
+      info = (await this.card(page))!;
+      hit = info.controls.find((c) => c.text.includes(label) || c.name === label)!;
+    }
+    await page.mouse.click(hit.x, hit.y);
+  }
+
+  async words(): Promise<any[]> {
+    return this.db('words');
+  }
+  async db(store: string): Promise<any[]> {
+    return (await this.worker()).evaluate((name) => new Promise<any[]>((resolve, reject) => {
+      const open = indexedDB.open('satir');
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const get = open.result.transaction(name).objectStore(name).getAll();
+        get.onsuccess = () => { resolve(get.result); open.result.close(); };
+      };
+    }), store);
+  }
+
+  async setSettings(patch: Record<string, unknown>): Promise<void> {
+    await (await this.worker()).evaluate(async (p) => {
+      const { settings = {} } = (await chrome.storage.local.get('settings')) as any;
+      const next = { ...settings, ...p };
+      if ((p as any).online) next.online = { ...settings.online, ...(p as any).online };
+      await chrome.storage.local.set({ settings: next });
+    }, patch);
+    await new Promise((r) => setTimeout(r, 150));
+  }
+
+  async useOpenRouter(patch: Record<string, unknown> = {}): Promise<void> {
+    await (await this.worker()).evaluate(() => chrome.storage.session.set({ openrouterKey: 'sk-or-test' }));
+    await this.setSettings({ online: { enabled: true, sendSentence: true, wordModel: 'test/word', summaryModel: 'test/summary', ...patch } });
+  }
+
+  /** Ends the worker the way Chrome does, without reloading the extension. */
+  async stopWorker(): Promise<void> {
+    const page = this.context.pages()[0]!;
+    const cdp = await this.context.newCDPSession(page);
+    const browser = await this.context.browser()?.newBrowserCDPSession().catch(() => null);
+    const session = browser ?? cdp;
+    const { targetInfos } = await (session as any).send('Target.getTargets');
+    const target = targetInfos.find((t: any) => t.type === 'service_worker' && t.url.includes(this.id));
+    await (session as any).send('Target.closeTarget', { targetId: target.targetId });
+    await expect.poll(() => this.context.serviceWorkers().length).toBe(0);
+  }
+}
+
+// Named probes: function identity is mapped to a name, because code cannot be passed into an isolated world.
+export const stats = () => null as any;
+export const metrics = () => null as any;
+export const clearMetrics = () => null as any;
+export const card = () => null as any;
+export const scrollCard = () => null as any;
+export const add = () => null as any;
+export const focusIn = () => null as any;
+const names = new Map<unknown, string>([[stats, 'stats'], [metrics, 'metrics'], [clearMetrics, 'clearMetrics'], [card, 'card'], [scrollCard, 'scrollCard'], [add, 'add'], [focusIn, 'focusIn']]);
+const probeName = (f: unknown) => names.get(f) ?? 'active';
+
+/** Screen position of the nth occurrence of a word inside an element. */
+export async function pointOf(page: Page, selector: string, word: string, nth = 0): Promise<{ x: number; y: number }> {
+  return page.locator(selector).first().evaluate((el, { word, nth }) => {
+    el.scrollIntoView({ block: 'center' });
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let left = nth;
+    for (let n = walker.nextNode() as Text | null; n; n = walker.nextNode() as Text | null) {
+      for (let i = n.data.indexOf(word); i !== -1; i = n.data.indexOf(word, i + 1)) {
+        if (left-- > 0) continue;
+        const r = document.createRange();
+        r.setStart(n, i);
+        r.setEnd(n, i + word.length);
+        const b = r.getClientRects()[0]!;
+        return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+      }
+    }
+    throw new Error(`"${word}" not found`);
+  }, { word, nth });
+}
+
+export async function doubleClick(page: Page, selector: string, word: string, nth = 0): Promise<void> {
+  await page.bringToFront();
+  const p = await pointOf(page, selector, word, nth);
+  await page.mouse.dblclick(p.x, p.y);
+}
+
+export async function dragSelect(page: Page, selector: string, from: string, to: string): Promise<void> {
+  await page.bringToFront();
+  const box = async (w: string, edge: 'start' | 'end') => page.locator(selector).first().evaluate((el, { w, edge }) => {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode() as Text | null; n; n = walker.nextNode() as Text | null) {
+      const i = n.data.indexOf(w);
+      if (i < 0) continue;
+      const r = document.createRange();
+      r.setStart(n, i);
+      r.setEnd(n, i + w.length);
+      const b = r.getBoundingClientRect();
+      return { x: edge === 'start' ? b.left + 1 : b.right - 1, y: b.y + b.height / 2 };
+    }
+    throw new Error(w);
+  }, { w, edge });
+  await page.locator(selector).first().scrollIntoViewIfNeeded();
+  const a = await box(from, 'start');
+  const b = await box(to, 'end');
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move((a.x + b.x) / 2, b.y, { steps: 4 });
+  await page.mouse.move(b.x, b.y, { steps: 4 });
+  await page.mouse.up();
+}
+
+/** Sites the test build may read without a prompt; Chrome's permission dialog cannot be automated. */
+interface Options {
+  hostPermissions: string[];
+}
+
+export const test = base.extend<Options & { openrouter: FakeOpenRouter; satir: Satir }>({
+  hostPermissions: [[`${SITE.replace(/:\d+$/, '')}/*`, 'https://openrouter.ai/*'], { option: true }],
+  openrouter: async ({}, use) => {
+    const dir = mkdtempSync(join(tmpdir(), 'satir-cert-'));
+    execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=openrouter.ai', '-keyout', join(dir, 'k.pem'), '-out', join(dir, 'c.pem')], { stdio: 'ignore' });
+    const server = createServer({ key: readFileSync(join(dir, 'k.pem')), cert: readFileSync(join(dir, 'c.pem')) });
+    const fake = new FakeOpenRouter(server);
+    server.on('request', (req, res) => {
+      const chunks: Buffer[] = [];
+      req.on('data', (c) => chunks.push(c));
+      req.on('end', () => {
+        const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+        if (req.method === 'OPTIONS') return void res.writeHead(204, cors).end();
+        const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : null;
+        fake.requests.push({ path: req.url!, auth: req.headers.authorization, body });
+        const reply = fake.handler(body, fake.requests.length);
+        setTimeout(() => {
+          if (reply.drop) return req.socket.destroy();
+          res.writeHead(reply.status ?? 200, { 'content-type': 'application/json', ...cors, ...reply.headers }).end(JSON.stringify(reply.json ?? {}));
+        }, reply.delay ?? 0);
+      });
+    });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    await use(fake);
+    server.closeAllConnections();
+    server.close();
+    rmSync(dir, { recursive: true, force: true });
+  },
+  satir: async ({ openrouter, hostPermissions }, use) => {
+    if (!existsSync(BUILD)) throw new Error('Run "npm run build" first.');
+    const dir = mkdtempSync(join(tmpdir(), 'satir-e2e-'));
+    const extension = join(dir, 'extension');
+    cpSync(BUILD, extension, { recursive: true });
+    const manifest = JSON.parse(readFileSync(join(extension, 'manifest.json'), 'utf8'));
+    if (hostPermissions.length) manifest.host_permissions = hostPermissions;
+    writeFileSync(join(extension, 'manifest.json'), JSON.stringify(manifest));
+    const port = (openrouter.server.address() as AddressInfo).port;
+    const context = await chromium.launchPersistentContext(join(dir, 'profile'), {
+      channel: 'chromium', viewport: { width: 1000, height: 720 }, locale: 'tr-TR',
+      args: [
+        `--disable-extensions-except=${extension}`, `--load-extension=${extension}`, '--no-proxy-server', '--ignore-certificate-errors',
+        `--host-resolver-rules=MAP openrouter.ai 127.0.0.1:${port}, MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost`,
+      ],
+    });
+    const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
+    const satir = new Satir(context, new URL(worker.url()).host, dir);
+    if (hostPermissions.some((h) => h.includes('127.0.0.1'))) {
+      await expect.poll(() => worker.evaluate(async () => (await chrome.scripting.getRegisteredContentScripts()).length)).toBe(1);
+    }
+    await use(satir);
+    await context.close();
+    rmSync(dir, { recursive: true, force: true });
+  },
+});
+export { expect };

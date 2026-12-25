@@ -1,0 +1,34 @@
+import { defineConfig } from 'wxt';
+
+export default defineConfig({
+  modules: ['@wxt-dev/module-react'],
+  manifestVersion: 3,
+  imports: false,
+  vite: () => ({ build: { target: 'chrome138', sourcemap: false } }),
+  zip: { artifactTemplate: 'satir-{{version}}-{{browser}}.zip' },
+  manifest: {
+    name: '__MSG_extName__',
+    description: '__MSG_extDescription__',
+    default_locale: 'tr',
+    minimum_chrome_version: '138',
+    permissions: ['activeTab', 'scripting', 'storage', 'sidePanel', 'contextMenus'],
+    optional_host_permissions: ['https://*/*', 'http://*/*'],
+    action: { default_title: '__MSG_actionTitle__' },
+    // connect-src pins secret-bearing requests to one origin.
+    content_security_policy: {
+      extension_pages:
+        "script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'self' https://openrouter.ai",
+    },
+    commands: {
+      _execute_action: { suggested_key: { default: 'Alt+Shift+S' } },
+      'add-selection': {
+        suggested_key: { default: 'Alt+Shift+K' },
+        description: '__MSG_commandAddSelection__',
+      },
+      'next-mark': {
+        suggested_key: { default: 'Alt+Shift+N' },
+        description: '__MSG_commandNextMark__',
+      },
+    },
+  },
+});

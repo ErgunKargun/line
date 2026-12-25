@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Retries without the storm</title><link rel="stylesheet" href="/style.css"></head>
+<body>
+<nav><a href="/">Home</a> <a href="/network.html">Network jitter</a> <a href="/turkish.html">Türkçe yazı</a> <a href="/spa.html">SPA</a></nav>
+<article>
+<h1>Retries without the storm</h1>
+<p id="lead">When every client retries at once, a brief outage can trigger a retry storm. Exponential backoff increases the delay between attempts. Adding jitter spreads retries over time.</p>
+<h2>Why delays help</h2>
+<p id="delivery">Most queues promise at least once delivery, so a message can arrive twice. Replicas reach eventual consistency only after updates stop. If the API is rate-limited, wait before you send more. We ported the client from <b>C++</b> to <span>.NET</span> last year.</p>
+<p id="split">A distri<em>buted</em> lock is not a <a href="/network.html" id="link">replacement</a> for idempotent requests.</p>
+<ul><li>Retry at most 3 times.</li><li>Do not retry requests that are not idempotent.</li><li>Stop when the circuit breaker opens.</li></ul>
+<p id="inline">Call <code>queue</code> before you exit.</p>
+<pre id="code"><code>const jitter = Math.random() * base;</code></pre>
+<p id="general">The author gives a thorough explanation of the reluctant scheduler.</p>
+</article>
+<form><label>Password <input type="password" id="password" value="jitter"></label><label>Notes <textarea id="notes">jitter queue</textarea></label></form>
+<div contenteditable="true" id="editor">jitter backoff</div>
+<section class="comments"><p>Great post about jitter!</p></section>
+<div class="cookie">We use cookies to improve your experience. <button>Accept</button></div>
+<footer>© Example</footer>
+</body></html>

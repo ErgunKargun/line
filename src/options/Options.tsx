@@ -1,0 +1,467 @@
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { loadApiKey, saveApiKey } from '../background/settings-store';
+import { isUsable, pairSupport, type PairSupport } from '../core/capabilities';
+import { toCsv } from '../core/csv';
+import type { MessageKey, Translate } from '../core/i18n';
+import { languageName, LANGUAGES } from '../core/languages';
+import type { Settings } from '../core/settings';
+import { parseHostRule } from '../core/url';
+import { GLOSSARY } from '../data/glossary';
+import { downloadTranslator, translatorAvailability } from '../providers/chrome-ai';
+import type { ModelInfo } from '../providers/openrouter';
+import { send } from '../send';
+import { openShared, usePanelEvents, useSettings } from '../ui/hooks';
+
+interface SectionProps {
+  settings: Settings;
+  t: Translate;
+  update: (patch: Partial<Settings>) => Promise<void>;
+}
+
+export function Options() {
+  const { settings, t, update } = useSettings();
+  const [saved, setSaved] = useState(false);
+  const timer = useRef(0);
+  const change = useCallback(async (patch: Partial<Settings>) => {
+    await update(patch);
+    setSaved(true);
+    clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setSaved(false), 1500);
+  }, [update]);
+  useEffect(() => void (document.title = t('options_title')), [t]);
+  if (!settings) return null;
+  const props = { settings, t, update: change };
+  return (
+    <main className="settings-page">
+      <h1>{t('options_title')}</h1>
+      <Languages {...props} />
+      <Reading {...props} />
+      <Card {...props} />
+      <Privacy {...props} />
+      <Online {...props} />
+      <Data {...props} />
+      <section>
+        <h2>{t('section_about')}</h2>
+        <p>{t('about_glossary', { n: GLOSSARY.length })}</p>
+        <p>{t('about_wordnet')} <a href={chrome.runtime.getURL('wordnet/LICENSE.txt')} target="_blank" rel="noreferrer">LICENSE</a></p>
+        <p className="hint">{t('shortcuts')}</p>
+      </section>
+      <div role="status">{saved && <span className="saved">{t('settings_saved')}</span>}</div>
+    </main>
+  );
+}
+
+function Field({ label, help, warn, children }: { label: string; help?: string; warn?: string | null; children: (id: string) => ReactNode }) {
+  const id = `f-${label.replace(/\W+/g, '-')}`;
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      {children(id)}
+      {help && <p className="hint">{help}</p>}
+      {warn && <p className="warn" role="alert">{warn}</p>}
+    </div>
+  );
+}
+
+function Check({ label, help, checked, disabled, onChange }: { label: string; help?: string | undefined; checked: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <label className="choice">
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <span>{label}</span>
+      {help && <span className="hint">{help}</span>}
+    </label>
+  );
+}
+
+// ---- languages ---------------------------------------------------------------
+
+function Languages({ settings, t, update }: SectionProps) {
+  const { nativeLang, learningLangs, uiLang } = settings;
+  const [support, setSupport] = useState<PairSupport[]>([]);
+  const [progress, setProgress] = useState<Record<string, number | 'failed'>>({});
+  const online = settings.online.enabled;
+  const refresh = useCallback(async () => {
+    const others = LANGUAGES.map((l) => l.code).filter((c) => c !== nativeLang);
+    setSupport(await Promise.all(others.flatMap((c) => [pairSupport(c, nativeLang, online, translatorAvailability), pairSupport(nativeLang, c, online, translatorAvailability)])));
+  }, [nativeLang, online]);
+  useEffect(() => void refresh(), [refresh]);
+  const usable = (code: string) => support.some((p) => (p.sourceLang === code || p.targetLang === code) && isUsable(p));
+  const name = (code: string) => languageName(code, uiLang);
+  const download = (p: PairSupport) => {
+    const key = `${p.sourceLang}-${p.targetLang}`;
+    setProgress((x) => ({ ...x, [key]: 0 }));
+    downloadTranslator(p.sourceLang, p.targetLang, (n) => setProgress((x) => ({ ...x, [key]: n }))).then(
+      () => { setProgress(({ [key]: _done, ...rest }) => rest); void refresh(); },
+      () => setProgress((x) => ({ ...x, [key]: 'failed' })),
+    );
+  };
+  const shown = support.filter((p) => learningLangs.includes(p.sourceLang) || learningLangs.includes(p.targetLang));
+  return (
+    <section>
+      <h2>{t('section_languages')}</h2>
+      <Field label={t('ui_language')}>{(id) => (
+        <select id={id} value={uiLang} onChange={(e) => void update({ uiLang: e.target.value as Settings['uiLang'] })}>
+          <option value="tr">Türkçe</option>
+          <option value="en">English</option>
+        </select>
+      )}</Field>
+      <Field label={t('native_language')}>{(id) => (
+        <select id={id} value={nativeLang} onChange={(e) => {
+          const next = e.target.value;
+          const rest = learningLangs.filter((l) => l !== next);
+          const langs = rest.length ? rest : [nativeLang];
+          void update({ nativeLang: next, learningLangs: langs, activeLearning: langs.includes(settings.activeLearning) ? settings.activeLearning : langs[0]! });
+        }}>
+          {LANGUAGES.map((l) => <option key={l.code} value={l.code} disabled={l.code !== nativeLang && !usable(l.code)}>{l[uiLang]}</option>)}
+        </select>
+      )}</Field>
+      <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'grid', gap: 8 }}>
+        <legend style={{ padding: 0, marginBottom: 6 }}>{t('learning_languages')}</legend>
+        {LANGUAGES.filter((l) => l.code !== nativeLang).map((l) => {
+          const on = learningLangs.includes(l.code);
+          const works = usable(l.code);
+          return (
+            <Check key={l.code} label={l[uiLang]} checked={on} disabled={(!on && !works) || (on && learningLangs.length === 1)}
+              help={support.length && !works ? t('language_unavailable', { lang: l[uiLang], reason: t('dir_none') }) : undefined}
+              onChange={(add) => {
+                const langs = add ? [...learningLangs, l.code] : learningLangs.filter((x) => x !== l.code);
+                void update({ learningLangs: langs, activeLearning: langs.includes(settings.activeLearning) ? settings.activeLearning : langs[0]! });
+              }} />
+          );
+        })}
+      </fieldset>
+      <Field label={t('active_learning')}>{(id) => (
+        <select id={id} value={settings.activeLearning} onChange={(e) => void update({ activeLearning: e.target.value })}>
+          {learningLangs.map((l) => <option key={l} value={l}>{name(l)}</option>)}
+        </select>
+      )}</Field>
+      <Field label={t('source_language')}>{(id) => (
+        <select id={id} value={settings.sourceMode === 'auto' ? 'auto' : settings.manualSource} onChange={(e) =>
+          void update(e.target.value === 'auto' ? { sourceMode: 'auto' } : { sourceMode: 'manual', manualSource: e.target.value })}>
+          <option value="auto">{t('source_auto')}</option>
+          <optgroup label={t('source_manual_pick')}>
+            {LANGUAGES.map((l) => <option key={l.code} value={l.code} disabled={l.code !== nativeLang && !usable(l.code)}>{l[uiLang]}</option>)}
+          </optgroup>
+        </select>
+      )}</Field>
+      <div>
+        <h3>{t('directions')}</h3>
+        <p className="hint">{t('directions_help')}</p>
+        <ul className="list">
+          {shown.map((p) => {
+            const key = `${p.sourceLang}-${p.targetLang}`;
+            const state = progress[key];
+            const parts = [
+              p.glossary && t('dir_glossary', { n: GLOSSARY.length }), p.wordnet && t('dir_wordnet'),
+              p.chrome === 'available' && t('dir_chrome_ready'), p.chrome === 'downloadable' && t('dir_chrome_download'),
+              p.chrome === 'downloading' && t('dir_chrome_downloading'), p.openrouter && t('dir_openrouter'),
+            ].filter(Boolean);
+            return (
+              <li key={key} data-pair={key}>
+                <span className="grow"><strong>{name(p.sourceLang)} → {name(p.targetLang)}</strong><br />
+                  <span className="hint">{isUsable(p) ? parts.join(' · ') : t('dir_none')}</span>
+                </span>
+                {state === 'failed' && <span className="warn" role="alert">{t('download_failed')}</span>}
+                {typeof state === 'number' ? <span className="hint" role="status">{t('downloading', { n: state })}</span>
+                  : (p.chrome === 'downloadable' || p.chrome === 'downloading') && <button type="button" className="secondary" onClick={() => download(p)}>{t('download')}</button>}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+// ---- reading & card ------------------------------------------------------------
+
+function Reading({ settings, t, update }: SectionProps) {
+  const { trigger } = settings;
+  return (
+    <section>
+      <h2>{t('section_reading')}</h2>
+      <Field label={t('double_click')}>{(id) => (
+        <select id={id} value={trigger.action} onChange={(e) => void update({ trigger: { ...trigger, action: e.target.value as 'save' | 'ask' } })}>
+          <option value="save">{t('action_save')}</option>
+          <option value="ask">{t('action_ask')}</option>
+        </select>
+      )}</Field>
+      <Field label={t('modifier')}>{(id) => (
+        <select id={id} value={trigger.modifier} onChange={(e) => void update({ trigger: { ...trigger, modifier: e.target.value as Settings['trigger']['modifier'] } })}>
+          <option value="none">{t('modifier_none')}</option>
+          <option value="alt">Alt</option>
+          <option value="ctrl">Ctrl / ⌘</option>
+          <option value="shift">Shift</option>
+        </select>
+      )}</Field>
+      <Field label={t('hover_delay')}>{(id) => (
+        <input id={id} type="number" min={200} max={300} step={10} defaultValue={settings.hoverDelay} onBlur={(e) => {
+          const n = Math.min(300, Math.max(200, Math.round(Number(e.target.value)) || 250));
+          e.target.value = String(n);
+          if (n !== settings.hoverDelay) void update({ hoverDelay: n });
+        }} />
+      )}</Field>
+      <Check label={t('preview_unsaved')} help={t('preview_unsaved_help')} checked={settings.previewUnsaved} onChange={(previewUnsaved) => void update({ previewUnsaved })} />
+      <Check label={t('inline_code')} help={t('inline_code_help')} checked={settings.inlineCode} onChange={(inlineCode) => void update({ inlineCode })} />
+      <Check label={t('highlight_known')} checked={settings.highlightKnown} onChange={(highlightKnown) => void update({ highlightKnown })} />
+      <Check label={t('fade_learned')} checked={settings.fadeLearned} onChange={(fadeLearned) => void update({ fadeLearned })} />
+    </section>
+  );
+}
+
+function Card({ settings, t, update }: SectionProps) {
+  const { cardFields } = settings;
+  const move = (i: number, by: number) => {
+    const next = [...cardFields];
+    [next[i], next[i + by]] = [next[i + by]!, next[i]!];
+    void update({ cardFields: next });
+  };
+  return (
+    <section>
+      <h2>{t('section_card')}</h2>
+      <p className="hint">{t('card_help')}</p>
+      <ul className="list">
+        {cardFields.map((f, i) => {
+          const label = t(`field_${f.id}`);
+          return (
+            <li key={f.id} data-field={f.id}>
+              <span className="grow"><Check label={label} checked={f.visible} onChange={(visible) => void update({ cardFields: cardFields.map((x) => (x.id === f.id ? { ...x, visible } : x)) })} /></span>
+              <span>
+                <button type="button" disabled={i === 0} aria-label={t('move_up', { field: label })} onClick={() => move(i, -1)}>↑</button>
+                <button type="button" disabled={i === cardFields.length - 1} aria-label={t('move_down', { field: label })} onClick={() => move(i, 1)}>↓</button>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      <Field label={t('theme')}>{(id) => (
+        <select id={id} value={settings.theme} onChange={(e) => void update({ theme: e.target.value as Settings['theme'] })}>
+          <option value="system">{t('theme_system')}</option>
+          <option value="light">{t('theme_light')}</option>
+          <option value="dark">{t('theme_dark')}</option>
+        </select>
+      )}</Field>
+    </section>
+  );
+}
+
+// ---- privacy -------------------------------------------------------------------
+
+function Privacy({ settings, t, update }: SectionProps) {
+  const [sites, setSites] = useState<string[]>([]);
+  const [host, setHost] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const refresh = useCallback(async () => {
+    const { origins = [] } = await chrome.permissions.getAll();
+    setSites(origins.filter((o) => o !== 'https://openrouter.ai/*'));
+  }, []);
+  useEffect(() => {
+    void refresh();
+    const onChange = () => void refresh();
+    chrome.permissions.onAdded.addListener(onChange);
+    chrome.permissions.onRemoved.addListener(onChange);
+    return () => {
+      chrome.permissions.onAdded.removeListener(onChange);
+      chrome.permissions.onRemoved.removeListener(onChange);
+    };
+  }, [refresh]);
+  const block = () => {
+    const rule = parseHostRule(host);
+    if (!rule) return setError(t('invalid_site'));
+    setError(null);
+    setHost('');
+    if (!settings.blocklist.includes(rule)) void update({ blocklist: [...settings.blocklist, rule] });
+  };
+  return (
+    <section>
+      <h2>{t('section_privacy')}</h2>
+      <Check label={t('store_sentences')} help={t('store_sentences_help')} checked={settings.storeSentences} onChange={(storeSentences) => void update({ storeSentences })} />
+      <div className="inline">
+        <button type="button" className="secondary" onClick={() => {
+          if (confirm(t('purge_sentences_confirm'))) void send({ type: 'purge-sentences' }).then(() => setMessage(t('sentences_purged')), () => setMessage(t('action_failed')));
+        }}>{t('purge_sentences')}</button>
+        <span className="hint" role="status">{message}</span>
+      </div>
+      <div>
+        <h3>{t('allowed_sites')}</h3>
+        {sites.length ? (
+          <ul className="list">
+            {sites.map((o) => (
+              <li key={o}><span className="grow">{o.replace(/\/\*$/, '')}</span>
+                <button type="button" aria-label={t('remove_named', { name: o })} onClick={() => void chrome.permissions.remove({ origins: [o] }).catch(() => setMessage(t('action_failed')))}>{t('remove')}</button>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="hint">{t('no_allowed_sites')}</p>}
+      </div>
+      <div>
+        <h3>{t('blocked_sites')}</h3>
+        <p className="hint">{t('blocked_help')}</p>
+        <ul className="list">
+          {settings.blocklist.map((h) => (
+            <li key={h}><span className="grow">{h}</span>
+              <button type="button" aria-label={t('remove_named', { name: h })} onClick={() => void update({ blocklist: settings.blocklist.filter((x) => x !== h) })}>{t('remove')}</button>
+            </li>
+          ))}
+        </ul>
+        <form className="inline" style={{ marginTop: 10 }} onSubmit={(e) => { e.preventDefault(); block(); }}>
+          <input value={host} placeholder={t('site_placeholder')} aria-label={t('add_site')} aria-invalid={Boolean(error)} onChange={(e) => setHost(e.target.value)} />
+          <button type="submit" className="secondary">{t('add_site')}</button>
+        </form>
+        {error && <p className="warn" role="alert">{error}</p>}
+      </div>
+    </section>
+  );
+}
+
+// ---- OpenRouter ------------------------------------------------------------------
+
+type UsageSummary = { monthUsd: number; monthRequests: number; monthTokens: number; unknownCost: number };
+
+function Online({ settings, t, update }: SectionProps) {
+  const { online } = settings;
+  const [key, setKey] = useState('');
+  const [hasKey, setHasKey] = useState(false);
+  const [models, setModels] = useState<ModelInfo[]>([]);
+  const [message, setMessage] = useState<string | null>(null);
+  const [usage, setUsage] = useState<UsageSummary | null>(null);
+  const set = (patch: Partial<Settings['online']>) => update({ online: { ...online, ...patch } });
+  const refresh = useCallback(async () => {
+    setHasKey(Boolean(await loadApiKey()));
+    setUsage(await (await openShared()).usage());
+  }, []);
+  useEffect(() => void refresh(), [refresh]);
+  usePanelEvents((e) => e.event === 'words' && void refresh());
+
+  const enable = async (on: boolean) => {
+    if (on && !(await chrome.permissions.request({ origins: ['https://openrouter.ai/*'] }).catch(() => false))) return setMessage(t('err_no_permission'));
+    setMessage(null);
+    await set({ enabled: on });
+  };
+  const loadModels = async () => {
+    try {
+      const list = await send<ModelInfo[]>({ type: 'load-models' });
+      setModels(list);
+      setMessage(t('models_loaded', { n: list.length }));
+      const chosen = list.filter((m) => m.id === online.wordModel || m.id === online.summaryModel);
+      if (chosen.length) await set({ pricing: Object.fromEntries(chosen.map((m) => [m.id, { prompt: m.prompt, completion: m.completion }])) });
+    } catch (error) {
+      const code = error instanceof Error ? error.message : '';
+      const known: MessageKey = code === 'offline' ? 'err_offline' : code === 'rate_limited' ? 'err_rate_limited' : 'err_provider_down';
+      setMessage(t(known));
+    }
+  };
+  const pickModel = (field: 'wordModel' | 'summaryModel', id: string) => {
+    const other = online[field === 'wordModel' ? 'summaryModel' : 'wordModel'];
+    const price = models.find((m) => m.id === id);
+    const pricing = Object.fromEntries(Object.entries(online.pricing).filter(([k]) => k === other || k === id));
+    if (price) pricing[id] = { prompt: price.prompt, completion: price.completion };
+    void set({ [field]: id, pricing });
+  };
+  const priceOf = (id: string) => {
+    const p = online.pricing[id];
+    if (!id) return undefined;
+    return p ? t('model_price', { in: (p.prompt * 1e6).toFixed(2), out: (p.completion * 1e6).toFixed(2) }) : t('model_price_unknown');
+  };
+  return (
+    <section>
+      <h2>{t('section_online')}</h2>
+      <p>{t('online_help')}</p>
+      <Check label={t('online_enable')} checked={online.enabled} onChange={(on) => void enable(on)} />
+      <p className="hint" data-testid="sent">{t('online_sent', { sentence: online.sendSentence ? t('online_sent_sentence') : '' })}</p>
+      <Check label={t('send_sentence')} help={t('send_sentence_help')} checked={online.sendSentence} onChange={(sendSentence) => void set({ sendSentence })} />
+      <Check label={t('allow_collection')} help={t('allow_collection_help')} checked={online.allowDataCollection} onChange={(allowDataCollection) => void set({ allowDataCollection })} />
+      <Field label={t('api_key')} help={t(hasKey ? 'api_key_set' : 'api_key_help')}>{(id) => (
+        <form className="inline" onSubmit={(e) => { e.preventDefault(); if (key.trim()) void saveApiKey(key.trim()).then(() => { setKey(''); void refresh(); }); }}>
+          <input id={id} type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} />
+          <button type="submit" className="secondary" disabled={!key.trim()}>{t('api_key_save')}</button>
+          {hasKey && <button type="button" onClick={() => void saveApiKey('').then(refresh)}>{t('api_key_clear')}</button>}
+        </form>
+      )}</Field>
+      <div className="inline">
+        <button type="button" className="secondary" disabled={!online.enabled} onClick={() => void loadModels()}>{t('load_models')}</button>
+        <span className="hint" role="status">{message}</span>
+      </div>
+      <datalist id="models">{models.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</datalist>
+      {(['wordModel', 'summaryModel'] as const).map((field) => (
+        <Field key={field} label={t(field === 'wordModel' ? 'word_model' : 'summary_model')} {...(priceOf(online[field]) && { help: priceOf(online[field])! })}>{(id) => (
+          <input id={id} key={online[field]} list="models" defaultValue={online[field]} placeholder={t('model_placeholder')} spellCheck={false}
+            onBlur={(e) => e.target.value.trim() !== online[field] && pickModel(field, e.target.value.trim())} />
+        )}</Field>
+      ))}
+      <NumberField label={t('budget')} value={online.monthlyBudgetUsd} min={0} max={1000} step={0.5} help={t('usage_note')} onSave={(monthlyBudgetUsd) => void set({ monthlyBudgetUsd })} />
+      <NumberField label={t('daily_requests')} value={online.dailyRequests} min={1} max={5000} step={1} onSave={(n) => void set({ dailyRequests: Math.round(n) })} />
+      {usage && (
+        <p>{t('usage', { requests: usage.monthRequests, tokens: usage.monthTokens.toLocaleString(settings.uiLang), usd: usage.monthUsd.toFixed(4) })}
+          {usage.unknownCost > 0 && ` ${t('usage_unknown', { n: usage.unknownCost })}`}</p>
+      )}
+      <div><button type="button" className="secondary" onClick={() => void send({ type: 'clear-cache' }).then(() => setMessage(t('cache_cleared')))}>{t('clear_cache')}</button></div>
+    </section>
+  );
+}
+
+function NumberField({ label, value, min, max, step, help, onSave }: { label: string; value: number; min: number; max: number; step: number; help?: string; onSave: (n: number) => void }) {
+  return (
+    <Field label={label} {...(help && { help })}>{(id) => (
+      <input id={id} type="number" min={min} max={max} step={step} defaultValue={value} onBlur={(e) => {
+        const n = Number(e.target.value);
+        const next = e.target.value === '' || !Number.isFinite(n) ? value : Math.min(max, Math.max(min, n));
+        e.target.value = String(next);
+        if (next !== value) onSave(next);
+      }} />
+    )}</Field>
+  );
+}
+
+// ---- data ------------------------------------------------------------------------
+
+function download(name: string, type: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+function Data({ settings, t, update }: SectionProps) {
+  const [message, setMessage] = useState<{ text: string; warn: boolean } | null>(null);
+  const [withSettings, setWithSettings] = useState(false);
+  const file = useRef<HTMLInputElement>(null);
+  const day = () => new Date().toISOString().slice(0, 10);
+  const guard = (job: () => Promise<void>) => () => void job().catch(() => setMessage({ text: t('action_failed'), warn: true }));
+  const restore = async () => {
+    const picked = file.current?.files?.[0];
+    if (!picked) return;
+    file.current!.value = '';
+    try {
+      const result = await send<{ added: number; updated: number; settings: Settings | null }>({ type: 'import', json: await picked.text() });
+      if (withSettings && result.settings) {
+        // Turning on a paid service or loosening its limits stays a decision made here, not in a file.
+        await update({ ...result.settings, online: settings.online });
+      }
+      setMessage({ text: t('import_done', { added: result.added, updated: result.updated }), warn: false });
+    } catch (error) {
+      const key = `import_${error instanceof Error ? error.message : ''}`;
+      const known = ['import_not_json', 'import_not_satir', 'import_newer_format', 'import_invalid'].includes(key);
+      setMessage({ text: t(known ? (key as MessageKey) : 'action_failed'), warn: true });
+    }
+  };
+  return (
+    <section>
+      <h2>{t('section_data')}</h2>
+      <div className="inline">
+        <button type="button" className="secondary" onClick={guard(async () => {
+          const data = await (await openShared()).exportAll();
+          download(`satir-${day()}.json`, 'application/json', JSON.stringify({ ...data, settings }, null, 1));
+        })}>{t('export_json')}</button>
+        <button type="button" className="secondary" onClick={guard(async () => download(`satir-${day()}.csv`, 'text/csv;charset=utf-8', toCsv(await (await openShared()).all())))}>{t('export_csv')}</button>
+        <button type="button" className="secondary" onClick={() => file.current?.click()}>{t('import_json')}</button>
+        <input ref={file} type="file" accept="application/json,.json" hidden onChange={() => void restore()} />
+      </div>
+      <Check label={t('import_settings')} help={t('import_help')} checked={withSettings} onChange={setWithSettings} />
+      {message && <p className={message.warn ? 'warn' : 'hint'} role={message.warn ? 'alert' : 'status'}>{message.text}</p>}
+    </section>
+  );
+}
