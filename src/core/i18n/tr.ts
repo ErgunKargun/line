@@ -197,7 +197,7 @@ export const tr = {
   section_online: 'OpenRouter (isteğe bağlı)',
   online_help: 'Yerel kaynakların yetmediği seçimlerde OpenRouter’a tek bir istek gönderilir. Kendi hesabın ücretlendirilir. Kapalıyken hiçbir istek çıkmaz.',
   online_enable: 'OpenRouter kullan',
-  online_sent: 'Gönderilen: seçtiğin ifade ve dil kodları{sentence}. Gönderilmeyen: sayfa adresi, başlık, yazının geri kalanı, notların.',
+  online_sent: 'Gönderilen: seçtiğin ifade ve dil kodları{sentence}. Gönderilmeyen: sayfa adresi, başlık, yazının geri kalanı, notların. Özet istersen, göndermeden önce gösterilen yazı metni de gider.',
   online_sent_sentence: ', ayrıca kısaltılmış tek cümle',
   send_sentence: 'Seçimin geçtiği cümleyi de gönder',
   send_sentence_help: 'Bağlama uygun anlam için gereklidir. Kapalıyken yalnızca ifade gider.',

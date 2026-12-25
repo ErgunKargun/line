@@ -115,7 +115,7 @@ function Languages({ settings, t, update }: SectionProps) {
           {LANGUAGES.map((l) => <option key={l.code} value={l.code} disabled={l.code !== nativeLang && !usable(l.code)}>{l[uiLang]}</option>)}
         </select>
       )}</Field>
-      <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'grid', gap: 8 }}>
+      <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 8 }}>
         <legend style={{ padding: 0, marginBottom: 6 }}>{t('learning_languages')}</legend>
         {LANGUAGES.filter((l) => l.code !== nativeLang).map((l) => {
           const on = learningLangs.includes(l.code);

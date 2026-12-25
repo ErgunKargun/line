@@ -194,7 +194,7 @@ export const en: Record<MessageKey, string> = {
   section_online: 'OpenRouter (optional)',
   online_help: 'When local sources are not enough, one request per selection goes to OpenRouter. Your own account is billed. When off, nothing is sent.',
   online_enable: 'Use OpenRouter',
-  online_sent: 'Sent: the selected text and language codes{sentence}. Not sent: page address, title, the rest of the article, your notes.',
+  online_sent: 'Sent: the selected text and language codes{sentence}. Not sent: page address, title, the rest of the article, your notes. If you ask for a summary, the article text shown to you before sending is sent as well.',
   online_sent_sentence: ', plus one shortened sentence',
   send_sentence: 'Also send the sentence around the selection',
   send_sentence_help: 'Needed for a meaning that fits the context. When off, only the selected text is sent.',
