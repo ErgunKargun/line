@@ -1,19 +1,16 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { ARTICLE_LIMIT, articleWords, DUE_LIMIT, dueWords, questionsFor, type Question } from '../core/quiz';
+import { ARTICLE_LIMIT, articleWords, DUE_LIMIT, dueWords, questionsFor, type Question } from '../cards/quiz';
 import { DAY, schedule } from '../core/srs';
 import type { Grade } from '../core/types';
 import { send } from '../send';
+import { useNow } from '../ui/hooks';
 import type { ViewProps } from './ArticleView';
 
 const GRADES: readonly Grade[] = ['again', 'hard', 'good'];
 
 export function ReviewView({ entries, settings, t, docKey }: ViewProps) {
   const [round, setRound] = useState<{ questions: Question[]; index: number; good: number } | null>(null);
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(timer);
-  }, []);
+  const [now, renewNow] = useNow();
   const article = useMemo(() => (docKey ? questionsFor(articleWords(entries, docKey), docKey, settings, ARTICLE_LIMIT) : []), [entries, docKey, settings]);
   const due = useMemo(() => questionsFor(dueWords(entries, now), null, settings, DUE_LIMIT), [entries, now, settings]);
 
@@ -34,7 +31,7 @@ export function ReviewView({ entries, settings, t, docKey }: ViewProps) {
       <section className="review" role="status">
         <h2>{t('review_done_title')}</h2>
         <p>{t('review_done_body', { good: round.good, n: round.questions.length })}</p>
-        <div><button type="button" className="secondary" onClick={() => { setNow(Date.now()); setRound(null); }}>{t('back')}</button></div>
+        <div><button type="button" className="secondary" onClick={() => { renewNow(); setRound(null); }}>{t('back')}</button></div>
       </section>
     );
   }
@@ -56,6 +53,7 @@ export function ReviewView({ entries, settings, t, docKey }: ViewProps) {
 }
 
 function QuestionView({ question: q, entry, t, onGrade }: Pick<ViewProps, 't'> & { question: Question; entry: ViewProps['entries'][number] | undefined; onGrade: (grade: Grade) => Promise<void> }) {
+  const [askedAt] = useState(Date.now);
   const [hints, setHints] = useState(0);
   const [shown, setShown] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -71,8 +69,7 @@ function QuestionView({ question: q, entry, t, onGrade }: Pick<ViewProps, 't'> &
   ].filter((x) => x !== null && x !== false);
   const wait = (grade: Grade) => {
     if (grade === 'again' || !entry) return t('grade_again_when');
-    const at = Date.now();
-    return t('days', { n: Math.round((schedule(entry.word.review, grade, at).dueAt! - at) / DAY) });
+    return t('days', { n: Math.round((schedule(entry.word.review, grade, askedAt).dueAt! - askedAt) / DAY) });
   };
   const grade = async (g: Grade) => {
     setBusy(true);

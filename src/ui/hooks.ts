@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { loadSettings, onSettings, saveSettings } from '../background/settings-store';
 import { translator, type Translate } from '../core/i18n';
 import type { Settings } from '../core/settings';
@@ -28,7 +28,9 @@ export function useSettings(): { settings: Settings | null; t: Translate; update
 
 export function usePanelEvents(listener: (event: PanelEvent) => void): void {
   const latest = useRef(listener);
-  latest.current = listener;
+  useLayoutEffect(() => {
+    latest.current = listener;
+  });
   useEffect(() => {
     const handler = (message: unknown, sender: chrome.runtime.MessageSender) => {
       if (sender.id === chrome.runtime.id && typeof message === 'object' && message && 'event' in message) latest.current(message as PanelEvent);
@@ -36,6 +38,17 @@ export function usePanelEvents(listener: (event: PanelEvent) => void): void {
     chrome.runtime.onMessage.addListener(handler);
     return () => chrome.runtime.onMessage.removeListener(handler);
   }, []);
+}
+
+/** The current time for rendering, renewed often enough for "due" labels. */
+export function useNow(): [now: number, renew: () => void] {
+  const [now, setNow] = useState(Date.now);
+  const renew = useCallback(() => setNow(Date.now()), []);
+  useEffect(() => {
+    const timer = setInterval(renew, 30_000);
+    return () => clearInterval(timer);
+  }, [renew]);
+  return [now, renew];
 }
 
 /** Extension pages share the origin, so they read the notebook directly and send every write to the worker. */

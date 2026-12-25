@@ -13,6 +13,7 @@ Yeni oturum buradan başlar. Son güncelleme: 25 Aralık 2026.
 | P1: Hatırlıyor musun? | Tamam |
 | P1: Özet (yazının tamamı) | Tamam (yalnızca sahte sunucuyla denendi) |
 | 0.2.0: her tür metin için genel sözlük | Tamam |
+| Kod kuralları (ESLint), katman sınırları, CI, bağımsız inceleme prompt'u | Tamam; inceleme henüz yapılmadı |
 | Mağaza metinleri, görseller, gizlilik politikası | Hazır, gönderilmedi |
 
 ## Son test sonuçları (sürüm 0.2.0)
@@ -21,7 +22,7 @@ Hepsi Linux'ta, Chromium 159 ve Node 22 ile çalıştı.
 
 | Paket | Sonuç |
 |---|---|
-| Tip denetimi | Temiz |
+| Kod kuralları (`npm run lint`) ve tip denetimi | Temiz |
 | Birim (`npm test`) | 137 / 137 |
 | Tarayıcı: ilk akış, kabul senaryoları | 21 / 21 |
 | Tarayıcı: genel metin, tekrar ve özet | 6 / 6 |

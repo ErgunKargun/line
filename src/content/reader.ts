@@ -1,8 +1,7 @@
-import type { SelectionInput } from '../background/notebook';
 import { translator, type Translate } from '../core/i18n';
 import type { ReaderSettings } from '../core/settings';
 import { expandSpan, tokenize } from '../core/text';
-import type { CardModel, Direction } from '../core/types';
+import type { CardModel, Direction, SelectionInput } from '../core/types';
 import type { ExtractReply, HelloReply, PageCommand, ScrollResult } from '../messages';
 import { send } from '../send';
 import type { CardActions } from '../ui/card';

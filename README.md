@@ -129,7 +129,7 @@ OpenRouter istekleri varsayılan olarak veri toplamayan sağlayıcılarla sını
 npm run check
 ```
 
-Bu komut tip denetimini, birim testlerini, derlemeyi ve tarayıcı testlerini çalıştırır. Tarayıcı testleri için bir kez `npx playwright install chromium` gerekir. OpenRouter yanıtları yerel bir sahte sunucudan gelir; ücretli çağrı yapılmaz. Son sonuçlar: [PROGRESS.md](PROGRESS.md). Mağaza başvurusu: [store/BASVURU.md](store/BASVURU.md). Gizlilik: [PRIVACY.md](PRIVACY.md).
+Bu komut kod kurallarını, tip denetimini, birim testlerini, derlemeyi ve tarayıcı testlerini çalıştırır. Tarayıcı testleri için bir kez `npx playwright install chromium` gerekir. OpenRouter yanıtları yerel bir sahte sunucudan gelir; ücretli çağrı yapılmaz. Son sonuçlar: [PROGRESS.md](PROGRESS.md). Çalışma kuralları: [AGENTS.md](AGENTS.md). Bağımsız inceleme: [docs/REVIEW_PROMPT.md](docs/REVIEW_PROMPT.md). Mağaza başvurusu: [store/BASVURU.md](store/BASVURU.md). Gizlilik: [PRIVACY.md](PRIVACY.md).
 
 ## Elle doğrulanacaklar
 

@@ -4,17 +4,17 @@ import type { CardModel, Direction, FieldSource } from '../core/types';
 import { languageName, LANGUAGES } from '../core/languages';
 
 export interface CardActions {
-  save?(): void;
-  undo?(): void;
-  choose?(ref: string): void;
-  redirect?(direction: Direction): void;
-  setTranslation?(text: string): void;
-  retry?(): void;
-  cancel?(): void;
-  openPanel?(): void;
-  togglePin?(): void;
-  usePhrase?(phrase: string): void;
-  extend?(side: 'left' | 'right'): void;
+  save?: () => void;
+  undo?: () => void;
+  choose?: (ref: string) => void;
+  redirect?: (direction: Direction) => void;
+  setTranslation?: (text: string) => void;
+  retry?: () => void;
+  cancel?: () => void;
+  openPanel?: () => void;
+  togglePin?: () => void;
+  usePhrase?: (phrase: string) => void;
+  extend?: (side: 'left' | 'right') => void;
 }
 
 export interface CardOptions {

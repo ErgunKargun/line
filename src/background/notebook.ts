@@ -2,7 +2,7 @@ import { hash } from '../core/hash';
 import { detectSource, learningLangOf, targetFor } from '../core/language';
 import { directionPrefs, type Settings } from '../core/settings';
 import { normalize, tokenize } from '../core/text';
-import type { CardModel, Definition, Direction, Encounter, Lookup, Quote, Sense, SenseStatus } from '../core/types';
+import type { CardModel, Definition, Direction, Encounter, Lookup, SelectionInput, Sense, SenseStatus } from '../core/types';
 import { cleanUrl } from '../core/url';
 import { manualSenseKey, type EncounterPatch, type NotebookEntry, type SenseInput, type Store } from '../db/store';
 import type { GlossaryEntry } from '../data/glossary';
@@ -12,18 +12,7 @@ import {
 } from '../providers/openrouter';
 import { definitionsFor, dictionaryPhrase, findInDictionary, orderSenses, supportsDictionary, type DictionaryHit, type DictionarySense } from '../providers/dictionary';
 import { findInWordNet } from '../providers/wordnet';
-import { composeCard, glossaryTranslation, savedCard } from './card';
-
-export interface SelectionInput {
-  surface: string;
-  sentence: string | null;
-  quote: Quote | null;
-  declaredLang: string | null;
-  detectedLang: string | null;
-  url: string;
-  title: string;
-  direction?: Direction | undefined;
-}
+import { composeCard, glossaryTranslation, savedCard } from '../cards/card';
 
 export interface NotebookDeps {
   store: Store;

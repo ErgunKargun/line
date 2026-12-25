@@ -1,5 +1,5 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { savedCard } from '../background/card';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { savedCard } from '../cards/card';
 import type { CardModel, Direction, Encounter } from '../core/types';
 import { learningStatus } from '../core/srs';
 import type { ScrollResult } from '../messages';
@@ -22,14 +22,14 @@ export function WordRow({ entry, scope, settings, t, active, docKey, setUndo }: 
   // Same model and same renderer as the page card, built from local data.
   const card = useMemo(() => savedCard(entry, main, settings), [entry, main, settings]);
 
-  const act = async (job: Promise<unknown>) => {
+  const act = useCallback(async (job: Promise<unknown>) => {
     try {
       await job;
       setMessage(null);
     } catch {
       setMessage(t('action_failed'));
     }
-  };
+  }, [t]);
   const goTo = async (enc: Encounter) => {
     setPreview(null);
     if (enc.docKey !== docKey || active.tabId === null) return setMessage(null);
@@ -142,7 +142,7 @@ function InlineCard({ card, settings, t, act }: CardProps & { act: (job: Promise
         cancel: () => void act(send({ type: 'cancel', encounterId: id })),
       } : {},
     }));
-  }, [card, settings, t]);
+  }, [card, settings, t, act]);
   return <div ref={ref} />;
 }
 

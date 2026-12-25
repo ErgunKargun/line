@@ -1,7 +1,7 @@
 import type { NotebookEntry } from '../db/store';
-import { savedCard } from '../background/card';
-import type { Settings } from './settings';
-import { isDue } from './srs';
+import { savedCard } from './card';
+import type { Settings } from '../core/settings';
+import { isDue } from '../core/srs';
 
 export const ARTICLE_LIMIT = 5;
 export const DUE_LIMIT = 20;

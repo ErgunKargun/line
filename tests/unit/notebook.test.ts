@@ -1,7 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { savedCard } from '../../src/background/card';
-import { Notebook, type SelectionInput } from '../../src/background/notebook';
+import { savedCard } from '../../src/cards/card';
+import { Notebook } from '../../src/background/notebook';
+import type { SelectionInput } from '../../src/core/types';
 import { parseBackup } from '../../src/core/backup';
 import { toCsv } from '../../src/core/csv';
 import { filterEntries, NO_FILTERS } from '../../src/core/filter';

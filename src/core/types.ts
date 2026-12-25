@@ -160,3 +160,15 @@ export interface CardModel extends Direction {
   /** The meaning shown belongs to another context (known word seen elsewhere). */
   fromOtherContext: boolean;
 }
+
+/** What the reader reports about a selection. */
+export interface SelectionInput {
+  surface: string;
+  sentence: string | null;
+  quote: Quote | null;
+  declaredLang: string | null;
+  detectedLang: string | null;
+  url: string;
+  title: string;
+  direction?: Direction | undefined;
+}

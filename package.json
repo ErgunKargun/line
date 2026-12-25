@@ -10,13 +10,15 @@
     "dev": "npm run dictionaries && wxt",
     "build": "npm run dictionaries && wxt build",
     "zip": "npm run dictionaries && wxt zip",
+    "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test --trace off",
     "demo": "node scripts/serve-demo.mjs",
-    "check": "npm run typecheck && npm test && npm run build && npm run test:e2e"
+    "check": "npm run lint && npm run typecheck && npm test && npm run build && npm run test:e2e"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@langle/en-tr": "2026.1224.2",
     "@playwright/test": "1.63.0",
     "@types/chrome": "^0.3.10",
@@ -24,10 +26,13 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@wxt-dev/module-react": "^1.2.2",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "fake-indexeddb": "^6.2.9",
     "jsdom": "^31.3.0",
     "sharp": "^0.35.6",
     "typescript": "^6.0.3",
+    "typescript-eslint": "^8.77.0",
     "vitest": "^5.1.2",
     "wordnet-db": "3.1.14",
     "wxt": "^0.21.5"

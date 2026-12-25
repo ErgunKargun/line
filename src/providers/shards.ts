@@ -1,6 +1,6 @@
 /** Bundled dictionary files, read on demand and kept for a while. */
 type Loader = (path: string) => Promise<Record<string, unknown>>;
-let load: Loader = async (path) => (await fetch(chrome.runtime.getURL(path))).json();
+let load: Loader = async (path) => (await (await fetch(chrome.runtime.getURL(path))).json()) as Record<string, unknown>;
 const shards = new Map<string, Promise<Record<string, unknown>>>();
 const MAX_SHARDS = 48;
 

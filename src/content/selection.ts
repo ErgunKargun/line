@@ -1,5 +1,5 @@
 import { collapse, quoteAround, sentenceAround, snapToTokens, type Span } from '../core/text';
-import type { SelectionInput } from '../background/notebook';
+import type { SelectionInput } from '../core/types';
 import { blockOf, isExcluded, offsetOf, rangeOf, readBlock, type BlockText } from './dom-text';
 
 export interface Picked {

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { NotebookEntry } from '../../src/db/store';
-import { ARTICLE_LIMIT, articleWords, blankOut, buildQuestion, dueWords, questionsFor } from '../../src/core/quiz';
+import { ARTICLE_LIMIT, articleWords, blankOut, buildQuestion, dueWords, questionsFor } from '../../src/cards/quiz';
 import { parseSettings } from '../../src/core/settings';
 import { DAY, schedule } from '../../src/core/srs';
 import { Notebook } from '../../src/background/notebook';

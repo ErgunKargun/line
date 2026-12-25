@@ -1,6 +1,7 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import { filterEntries, NO_FILTERS, type Filters } from '../core/filter';
 import { languageName } from '../core/languages';
+import { useNow } from '../ui/hooks';
 import type { ViewProps } from './ArticleView';
 import { WordRow } from './WordRow';
 
@@ -10,10 +11,11 @@ export function NotebookView(props: ViewProps) {
   const { entries, settings, t } = props;
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [limit, setLimit] = useState(PAGE);
+  const [now] = useNow();
   const deferred = useDeferredValue(filters);
   const langs = useMemo(() => [...new Set(entries.map((e) => e.word.sourceLang))].sort(), [entries]);
   const hosts = useMemo(() => [...new Set(entries.flatMap((e) => e.encounters.map((x) => x.host)))].sort(), [entries]);
-  const found = useMemo(() => filterEntries(entries, deferred, Date.now()), [entries, deferred]);
+  const found = useMemo(() => filterEntries(entries, deferred, now), [entries, deferred, now]);
   const change = (patch: Partial<Filters>) => {
     setFilters((f) => ({ ...f, ...patch }));
     setLimit(PAGE);
