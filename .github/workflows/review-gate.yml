@@ -1,0 +1,35 @@
+name: Review gate
+
+# These events run the workflow file from the default branch, so a pull request cannot change its own gate.
+on:
+  issue_comment:
+    types: [created, edited]
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  status:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  checks: read
+  contents: write
+  issues: write
+  pull-requests: write
+  statuses: read
+
+concurrency:
+  group: review-gate
+
+jobs:
+  gate:
+    if: github.event_name != 'issue_comment' || github.event.comment.user.login == 'chatgpt-codex-connector[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: ErgunKargun/agent-workflow@6ef1e0ecadfb2cffe452c9682c82267cdde5f348
+        with:
+          required-check: check
+          after-merge: ci.yml
