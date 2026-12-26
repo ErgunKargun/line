@@ -95,7 +95,7 @@ Karta bakmak yanıt sayılmaz.
 
 İki dilde özet OpenRouter ister ve yalnızca düğmeye basınca çalışır. Önce gönderilecek metni, istek sayısını, modeli ve tahmini tüketimi gösterir. Her madde kaynak paragrafa bağlıdır; yazıda olmayan bir paragrafa atıf yapan yanıt reddedilir. Sayı veya olumsuzluk iki dilde uyuşmazsa madde işaretlenir. Bu denetim basit bir ön kontroldür, çevirinin doğru olduğunu kanıtlamaz. Aynı yazı, dil çifti ve model için ikinci kez istek gitmez.
 
-**Bu bilgisayarda özet.** Ayarlardan açarsan Chrome'un kendi modeli yazıyı bilgisayarında özetler. Anahtar ve ücret istemez, metin dışarı çıkmaz, özet kaydedilmez. Kapalı gelir. Özet yazının dilinde olur; hangi dillerin çalıştığını Chrome belirler, Türkçe yoktur. Maddeler kaynak paragrafa bağlanmaz ve doğruluk denetiminden geçmez; Chrome bu bilgiyi vermiyor. Model ilk kullanımda iner ve güçlü bir bilgisayar ister. Uygun değilse Satır bunu söyler, OpenRouter'a kendiliğinden geçmez.
+**Bu bilgisayarda özet.** Ayarlardan açarsan Chrome'un kendi modeli yazıyı bilgisayarında özetler. Anahtar ve ücret istemez, metin dışarı çıkmaz, özet kaydedilmez. Kapalı gelir. Özet yazının dilinde olur; hangi dillerin çalıştığını Chrome belirler, Türkçe yoktur. Maddeler kaynak paragrafa bağlanmaz ve doğruluk denetiminden geçmez; Chrome bu bilgiyi vermiyor. Model ilk kullanımda iner ve güçlü bir bilgisayar ister. Ayarlar bilgisayarın uygun olup olmadığını Chrome'a sorar ve gösterir; uygun değilse seçenek açılamaz. OpenRouter'a kendiliğinden geçilmez.
 
 ## Hesap ve eşitleme
 

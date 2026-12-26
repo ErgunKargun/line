@@ -333,12 +333,16 @@ type UsageSummary = { monthUsd: number; monthRequests: number; monthTokens: numb
 function LocalSummary({ settings, t, update }: SectionProps) {
   const [status, setStatus] = useState<LocalSummaryStatus | null>(null);
   useEffect(() => void localSummaryStatus('en').then(setStatus), []);
+  const usable = status !== null && status !== 'no_device';
   return (
     <section>
       <h2>{t('section_local_summary')}</h2>
       <p>{t('local_summary_help')}</p>
-      <Check label={t('local_summary_enable')} checked={settings.localSummary} onChange={(localSummary) => void update({ localSummary })} />
-      {status && <p className={status === 'no_device' ? 'warn' : 'hint'}>{t(status === 'no_device' ? 'local_no_device' : status === 'available' ? 'local_ready' : 'local_download_first')}</p>}
+      <Check label={t('local_summary_enable')} checked={settings.localSummary} disabled={!usable && !settings.localSummary} onChange={(localSummary) => void update({ localSummary })} />
+      <p className={status && !usable ? 'warn' : 'hint'} role="status">
+        {!status ? t('local_checking') : usable ? `${t('local_suitable')} ${t(status === 'available' ? 'local_ready' : 'local_download_first')}` : t('local_no_device')}
+      </p>
+      <p className="hint">{t('local_requirements')}</p>
     </section>
   );
 }
