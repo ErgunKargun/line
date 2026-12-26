@@ -64,8 +64,18 @@ describe('on-device summary', () => {
     expect(fake.inputs).toHaveLength(1);
   });
 
+  it('fails instead of silently leaving out a part of the text', async () => {
+    fakeSummarizer({ quota: 60, summarize: (t) => (t.startsWith('alpha') ? '\n' : '* beta') });
+    await expect(summarizeLocally([`alpha ${'x'.repeat(40)}`, `beta ${'x'.repeat(40)}`], 'en', { signal: signal() })).rejects.toThrow('invalid_answer');
+  });
+
+  it('rejects an answer that is not text', async () => {
+    fakeSummarizer({ summarize: () => ({ points: [] }) as unknown as string });
+    await expect(summarizeLocally(['Some text.'], 'en', { signal: signal() })).rejects.toThrow('invalid_answer');
+  });
+
   it('treats an empty answer as a failure', async () => {
     fakeSummarizer({ summarize: () => ' \n' });
-    await expect(summarizeLocally(['Some text.'], 'en', { signal: signal() })).rejects.toThrow('empty');
+    await expect(summarizeLocally(['Some text.'], 'en', { signal: signal() })).rejects.toThrow('invalid_answer');
   });
 });

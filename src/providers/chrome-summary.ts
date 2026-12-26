@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import type { Availability } from './chrome-ai';
 
 /** Chrome's built-in Summarizer. The model runs on this computer; the API is missing in the worker and in many browsers. */
@@ -35,6 +36,14 @@ export async function localSummaryStatus(lang: string): Promise<LocalSummaryStat
 
 const toPoints = (text: string): string[] =>
   text.split('\n').map((line) => line.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').replaceAll('**', '').trim()).filter(Boolean);
+const answerSchema = z.string().max(20_000).transform(toPoints).pipe(z.array(z.string()).min(1));
+
+/** Checked for every part: an empty answer accepted here would leave a piece of the article out unnoticed. */
+function readAnswer(answer: unknown): string[] {
+  const parsed = answerSchema.safeParse(answer);
+  if (!parsed.success) throw new Error('invalid_answer');
+  return parsed.data;
+}
 
 function halves(parts: readonly string[]): [string[], string[]] {
   if (parts.length > 1) {
@@ -64,7 +73,7 @@ export async function summarizeLocally(paragraphs: readonly string[], lang: stri
   const condense = async (parts: readonly string[]): Promise<string[]> => {
     signal.throwIfAborted();
     const text = parts.join('\n\n');
-    if ((await model.measureInputUsage(text, { signal })) <= model.inputQuota) return toPoints(await model.summarize(text, { signal }));
+    if ((await model.measureInputUsage(text, { signal })) <= model.inputQuota) return readAnswer(await model.summarize(text, { signal }));
     if (text.length < 2) throw new Error('too_long');
     const [first, second] = halves(parts);
     const merged = [...(await condense(first)), ...(await condense(second))];
@@ -73,9 +82,7 @@ export async function summarizeLocally(paragraphs: readonly string[], lang: stri
     return condense(merged);
   };
   try {
-    const points = await condense(paragraphs);
-    if (!points.length) throw new Error('empty');
-    return points;
+    return await condense(paragraphs);
   } finally {
     model.destroy();
   }
