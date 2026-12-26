@@ -10,7 +10,7 @@ Paneldeki alanlara sırayla kopyala. Panel: https://chrome.google.com/webstore/d
 
 ## Paket
 
-`release/satir-0.2.0-chrome.zip`
+[Son sürümdeki](https://github.com/ErgunKargun/line/releases/latest) `satir-chrome.zip`
 
 ## Mağaza girişi
 
@@ -109,8 +109,9 @@ Alttaki üç beyanı (veri satmama, amaç dışı kullanmama, kredi için kullan
 
 ## Yeni sürüm yayınlamak
 
-1. `package.json` içindeki `version` değerini yükselt.
-2. `npm run check`, ardından `npm run zip` çalıştır.
-3. Panelde aynı öğeye yeni ZIP'i yükle. Kullanıcılara güncelleme kendiliğinden gider.
+Her birleştirme GitHub'da yeni bir sürüm çıkarır; mağazaya göndermek ayrı ve elle yapılan bir adımdır.
+
+1. Son sürümdeki `satir-chrome.zip` dosyasını indir.
+2. Panelde aynı öğeye yükle. Kullanıcılara güncelleme kendiliğinden gider.
 
 Görselleri yeniden üretmek için: `STORE=store/images npx playwright test store`

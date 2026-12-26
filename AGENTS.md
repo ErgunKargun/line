@@ -10,7 +10,7 @@
 4. `npm run check` temiz geçmeden işi bitmiş sayma.
 5. Pull request aç. CI yeşil olmadan ve inceleme bulguları yanıtlanmadan birleştirme.
 6. Davranış, izin veya veri akışı değiştiyse aynı dalda `README.md`, `PRIVACY.md`, `store/BASVURU.md` ve `PROGRESS.md`'yi güncelle.
-7. Sürüm çıkarırken `package.json` sürümünü artır, `npm run zip` çalıştır ve çıkan dosyayı `release/` altına koy.
+7. Sürümü elle çıkarma: `master`'a her birleştirmeden sonra CI paketi GitHub Releases'a koyar ve son haneyi kendisi artırır. Yeni özellikte `package.json` sürümünün orta hanesini artır.
 
 Testi atlama, gevşetme veya karantinaya alma. Bilinen bir eksik varsa `PROGRESS.md`'ye yaz.
 

@@ -3,13 +3,15 @@ name: CI
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # A release must not be cut off halfway.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
 jobs:
   check:
@@ -31,3 +33,36 @@ jobs:
       - run: npx playwright install --with-deps chromium
       # Timings on shared runners say nothing; performance.spec.ts runs locally with `npm run check`.
       - run: npx playwright test acceptance first-flow learning permissions --trace off
+
+  release:
+    needs: check
+    if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - id: version
+        run: echo "value=$(node scripts/next-version.ts)" >> "$GITHUB_OUTPUT"
+      - if: steps.version.outputs.value != ''
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          npm ci
+          npm version "$VERSION" --no-git-tag-version --allow-same-version
+          npm run zip
+          cp ".output/satir-$VERSION-chrome.zip" .output/satir-chrome.zip
+      # The token is kept away from the step that runs package code.
+      - if: steps.version.outputs.value != ''
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$VERSION" .output/satir-chrome.zip --target "$GITHUB_SHA" --title "Satır $VERSION" --generate-notes
