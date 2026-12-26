@@ -8,7 +8,7 @@ Satır bağımsız bir Chrome eklentisidir (Manifest V3, Chrome 138+). Hesabı v
 
 ### Hazır paketle
 
-1. `release/satir-0.2.0-chrome.zip` dosyasını kalıcı bir klasöre aç.
+1. [Son sürümden](https://github.com/ErgunKargun/line/releases/latest) `satir-chrome.zip` dosyasını indir ve kalıcı bir klasöre aç.
 2. Chrome'da `chrome://extensions` adresine git, sağ üstten **Geliştirici modu**'nu aç.
 3. **Paketlenmemiş öğe yükle**'ye bas ve açtığın klasörü seç.
 4. Araç çubuğundaki yapboz simgesinden Satır'ı sabitle.

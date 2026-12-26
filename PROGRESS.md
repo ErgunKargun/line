@@ -14,6 +14,7 @@ Yeni oturum buradan başlar. Son güncelleme: 25 Aralık 2026.
 | P1: Özet (yazının tamamı) | Tamam (yalnızca sahte sunucuyla denendi) |
 | 0.2.0: her tür metin için genel sözlük | Tamam |
 | Kod kuralları (ESLint), katman sınırları, CI, bağımsız inceleme prompt'u | Tamam; inceleme henüz yapılmadı |
+| `master`'a her birleştirmede otomatik sürüm (GitHub Releases) | Yazıldı; ilk birleştirmede çalışacak |
 | Mağaza metinleri, görseller, gizlilik politikası | Hazır, gönderilmedi |
 
 ## Son test sonuçları (sürüm 0.2.0)
