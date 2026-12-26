@@ -143,6 +143,8 @@ test('tabs, route changes and late answers stay with their own document', async 
   await expect.poll(() => satir.cardText(spa)).toContain('OpenRouter’a soruluyor');
   await spa.locator('#go-b').click();
   await expect.poll(async () => (await satir.card(spa))).toBeNull();
+  // Clicks are ignored until the new route has its own document key.
+  await satir.ready(spa);
   await doubleClick(spa, '#lead', 'shard');
   await expect.poll(() => satir.cardText(spa)).toContain('veri parçası');
   await spa.waitForTimeout(1700);
