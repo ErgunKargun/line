@@ -48,8 +48,12 @@ export class Syncer {
     if (!(await this.deps.allowed())) throw new AccountError('no_permission');
     const token = await signIn();
     const profile = await getProfile(token);
+    const previous = await this.deps.load();
+    // Hands the run in progress a changed account, so it cannot write over the new one.
+    await this.deps.save(null);
     await this.idle();
-    await this.deps.store.resetSync();
+    // After an expired session the history tells which deletions still have to be sent.
+    if (previous?.id !== profile.id) await this.deps.store.resetSync();
     await this.deps.save({ ...profile, token, triedAt: null, syncedAt: null, skipped: 0, error: null });
     this.deps.changed();
     void this.sync();
@@ -107,7 +111,7 @@ export class Syncer {
     if (!account) return;
     let error: AccountErrorCode | null = null;
     let skipped = account.skipped;
-    let profile = { email: account.email, paidUntil: account.paidUntil };
+    let profile = { id: account.id, email: account.email, paidUntil: account.paidUntil };
     try {
       if (!(await this.deps.allowed())) throw new AccountError('no_permission');
       profile = await getProfile(account.token);

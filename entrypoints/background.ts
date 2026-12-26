@@ -236,7 +236,7 @@ export default defineBackground(() => {
   async function accountState(): Promise<AccountState | null> {
     const account = await loadAccount();
     if (!account) return null;
-    const { token: _, ...state } = account;
+    const { token: _token, id: _id, ...state } = account;
     return state;
   }
 

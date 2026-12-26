@@ -21,7 +21,7 @@ export class FakeAccountServer {
     switch (`${method} ${url.pathname}`) {
       case 'GET /auth/google': return { status: 302, location: `https://${url.searchParams.get('extension')}.chromiumapp.org/?code=test-code` };
       case 'POST /auth/session': return { status: 200, json: { token: 'test-session-token-0123456789' } };
-      case 'GET /me': return { status: 200, json: { email: 'reader@example.com', paidUntil: 4_000_000_000_000 } };
+      case 'GET /me': return { status: 200, json: { id: 'user-1', email: 'reader@example.com', paidUntil: 4_000_000_000_000 } };
       case 'GET /sync': {
         const after = Number(url.searchParams.get('after'));
         return { status: 200, json: { items: [...this.items].filter(([, i]) => i.rev > after).map(([key, i]) => ({ key, ...i })), cursor: String(this.rev), more: false } };

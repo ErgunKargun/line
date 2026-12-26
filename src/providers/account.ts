@@ -10,7 +10,7 @@ export class AccountError extends Error {
   }
 }
 
-const profile = z.object({ email: z.string(), paidUntil: z.number().nullable() });
+const profile = z.object({ id: z.string().min(1), email: z.string(), paidUntil: z.number().nullable() });
 export type Profile = z.infer<typeof profile>;
 const pushed = z.object({ saved: z.array(z.object({ key: z.string(), rev: z.number().int() })), conflicts: z.array(z.string()) });
 const page = z.object({ items: z.array(z.object({ key: z.string(), rev: z.number().int(), value: z.unknown() })), cursor: z.string().max(100), more: z.boolean() });

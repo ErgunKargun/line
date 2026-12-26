@@ -32,7 +32,7 @@ export const saveApiKey = (key: string): Promise<void> =>
 
 const ACCOUNT = 'account';
 const accountSchema = z.object({
-  token: z.string(), email: z.string(), paidUntil: z.number().nullable(),
+  token: z.string(), id: z.string(), email: z.string(), paidUntil: z.number().nullable(),
   triedAt: z.number().nullable(), syncedAt: z.number().nullable(),
   /** Words too large to sync. */
   skipped: z.number(),

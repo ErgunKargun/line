@@ -13,6 +13,7 @@ class FakeServer {
   items = new Map<string, { rev: number; value: any }>();
   requests: Array<{ method: string; path: string; body: string }> = [];
   fail: (method: string, path: string) => Response | 'network' | null = () => null;
+  userId = 'user-1';
   beforePush: (() => void) | null = null;
   fetch = async (url: string, init: RequestInit): Promise<Response> => {
     const { pathname, searchParams } = new URL(url);
@@ -21,7 +22,8 @@ class FakeServer {
     const failure = this.fail(method, pathname);
     if (failure === 'network') throw new TypeError('network');
     if (failure) return failure;
-    if (pathname === '/me') return Response.json({ email: 'reader@example.com', paidUntil: 1 });
+    if (pathname === '/auth/session') return Response.json({ token: `token-${this.requests.length}`.padEnd(43, 'x') });
+    if (pathname === '/me') return Response.json({ id: this.userId, email: 'reader@example.com', paidUntil: 1 });
     if (method === 'GET') {
       const after = Number(searchParams.get('after'));
       const next = [...this.items].filter(([, i]) => i.rev > after).sort((a, b) => a[1].rev - b[1].rev);
@@ -53,7 +55,7 @@ const now = () => ++clock;
 async function device(patch: Partial<Settings> = {}) {
   const store = await Store.open(`sync${++n}`, now);
   open.push(store);
-  let account: Account | null = { token: 'x'.repeat(43), email: '', paidUntil: null, triedAt: null, syncedAt: null, skipped: 0, error: null };
+  let account: Account | null = { token: 'x'.repeat(43), id: 'user-1', email: '', paidUntil: null, triedAt: null, syncedAt: null, skipped: 0, error: null };
   const self = {
     store, settings: parseSettings(patch), received: vi.fn(),
     get account() { return account; },
@@ -349,6 +351,27 @@ describe('when something goes wrong', () => {
     expect(a.account).toMatchObject({ skipped: 1, error: null });
     expect(server.items.size).toBe(120);
     expect(server.pushes).toHaveLength(2);
+  });
+
+  it('keeps a waiting deletion through a new sign-in to the same account, and joins with a different one', async () => {
+    vi.stubGlobal('chrome', { runtime: { id: 'ext' }, identity: { launchWebAuthFlow: async () => 'https://ext.chromiumapp.org/?code=c' } });
+    const a = await device();
+    await a.store.remove(await a.add('harvest').then(async (id) => { await a.sync(); return id; }));
+    server.fail = () => Response.json({ error: 'signed_out' }, { status: 401 });
+    await a.sync();
+    expect(a.account?.error).toBe('signed_out');
+    server.fail = () => null;
+    await a.syncer.signIn();
+    await a.sync();
+    expect(await a.entry('harvest')).toBeNull();
+    expect(server.items.get('en|tr|harvest')!.value).toBeNull();
+
+    await a.add('barn');
+    await a.sync();
+    Object.assign(server, { userId: 'user-2', items: new Map(), rev: 0 });
+    await a.syncer.signIn();
+    await a.sync();
+    expect([...server.items.keys()]).toEqual(['en|tr|barn']);
   });
 
   it('sends nothing without an account and forgets the last one on sign-out', async () => {
