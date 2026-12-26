@@ -63,6 +63,7 @@ Hepsi Linux'ta, Chromium 159 ve Node 22 ile çalıştı.
 - Teknik anlam yalnızca cümlede kanıt varsa öne geçer.
 - Yerel özet zinciri eklenmedi; gerekçe README'de.
 - Anahtar yalnızca oturumluk saklanır.
+- İnceleme döngüsü (`review-gate.yml`): Codex inceler, `agent-workflow` birleştirir. Gerçek bir Codex yanıtıyla henüz sınanmadı; tanımadığı yanıtta birleştirmez, bekler.
 - Yarım kalan ücretli istek kendiliğinden tekrarlanmaz; kart "belirsiz" der, kullanıcı yeniden ister.
 
 ## Kod haritası
