@@ -1,8 +1,8 @@
 # İlerleme
 
-Yeni oturum buradan başlar. Son güncelleme: 25 Aralık 2026.
+Yeni oturum buradan başlar. Son güncelleme: 26 Aralık 2026.
 
-**İlk eksik adım:** mağaza başvurusu (`store/BASVURU.md`). Ondan önce README'deki "Elle doğrulanacaklar" listesi gerçek Chrome'da denenmeli. Kodda bilinen eksik P0 veya P1 maddesi yok.
+**İlk eksik adım:** `line-server` yayına alınınca `src/core/server.ts` içindeki geçici adresi (`line-server.invalid`) gerçek adresle değiştirmek. Bu yapılmadan 0.4.0 birleştirilmemeli. Sonraki: mağaza başvurusu (`store/BASVURU.md`). Ondan önce README'deki "Elle doğrulanacaklar" listesi gerçek Chrome'da denenmeli. Kodda bilinen eksik P0 veya P1 maddesi yok.
 
 ## Durum
 
@@ -14,21 +14,24 @@ Yeni oturum buradan başlar. Son güncelleme: 25 Aralık 2026.
 | P1: Özet (yazının tamamı) | Tamam (yalnızca sahte sunucuyla denendi) |
 | 0.2.0: her tür metin için genel sözlük | Tamam |
 | Kod kuralları (ESLint), katman sınırları, CI, bağımsız inceleme prompt'u | Tamam; inceleme henüz yapılmadı |
-| `master`'a her birleştirmede otomatik sürüm (GitHub Releases) | Yazıldı; ilk birleştirmede çalışacak |
+| `master`'a her birleştirmede otomatik sürüm (GitHub Releases) | Çalışıyor |
 | Lisans: kod AGPL-3.0, sözlük CC BY-SA 4.0 | Tamam |
+| 0.4.0: Google ile giriş ve cihazlar arası eşitleme | Yazıldı; sunucu adresi bekleniyor |
+| Sunucuda özet | Sunucu tarafı hazır, eklentiye bağlanmadı |
 | Mağaza metinleri, görseller, gizlilik politikası | Hazır, gönderilmedi |
 
-## Son test sonuçları (sürüm 0.3.0)
+## Son test sonuçları (sürüm 0.4.0)
 
 Hepsi Linux'ta, Chromium 159 ve Node 22 ile çalıştı.
 
 | Paket | Sonuç |
 |---|---|
 | Kod kuralları (`npm run lint`) ve tip denetimi | Temiz |
-| Birim (`npm test`) | 152 / 152 |
+| Birim (`npm test`) | 172 / 172 |
 | Tarayıcı: ilk akış, kabul senaryoları | 21 / 21 |
 | Tarayıcı: genel metin, tekrar ve özet | 10 / 10 |
 | Tarayıcı: izin ve gerçek yan panel | 2 / 2 |
+| Tarayıcı: giriş ve eşitleme | 1 / 1 |
 | Tarayıcı: performans | 1 / 1 |
 | Ekran görüntüleri (açık/koyu, 320 ve 440 px) | Yatay taşma yok |
 
@@ -44,8 +47,9 @@ Hepsi Linux'ta, Chromium 159 ve Node 22 ile çalıştı.
 ## Nasıl doğrulandı?
 
 - **Gerçek yan panel:** testte araç çubuğu tıklandı, `activeTab` izni alındı ve Chrome'un açtığı gerçek panel sayfası bulundu. Panelin içeriği aynı sayfa ayrı sekmede açılarak sınandı.
-- **Test derlemesi:** testler paketin geçici bir kopyasına `127.0.0.1` ve `openrouter.ai` izni ekler. İzin testi değişmemiş manifestle çalışır. Dağıtım paketinde bu izinler yoktur.
+- **Test derlemesi:** testler paketin geçici bir kopyasına `127.0.0.1` ve `openrouter.ai` izni ekler; giriş testi için sunucu adresi ve `identity` de eklenir. İzin testi değişmemiş manifestle çalışır. Dağıtım paketinde bu izinler yoktur.
 - **OpenRouter:** yanıtlar yerel sahte sunucudandır.
+- **Eşitleme:** birim ve tarayıcı testleri sahte sunucu kullanır. Aynı iki cihaz akışı bir kez `line-server` kodunun kendisine karşı da çalıştırıldı (230 kelime, eşzamanlı düzenleme, silme).
 - **Site izninin geri alınması:** sahte Chrome API'siyle birim testinde sınandı.
 
 ## Bu ortamda doğrulanamayanlar
@@ -55,6 +59,7 @@ Hepsi Linux'ta, Chromium 159 ve Node 22 ile çalıştı.
 - Dil paketi indirme, gerçek Chrome çevirisi ve dil algılama modeli
 - Chrome'un yerel özet modeli: indirme, desteklenen diller ve özet kalitesi (testler sahte API kullanır)
 - Gerçek OpenRouter çağrısı, çeviri ve özet kalitesi, gerçek ücret
+- Gerçek Google girişi ve yayındaki sunucu
 - Windows ve macOS
 
 ## Kararlar
@@ -64,7 +69,10 @@ Hepsi Linux'ta, Chromium 159 ve Node 22 ile çalıştı.
 - Teknik anlam yalnızca cümlede kanıt varsa öne geçer.
 - Yerel özet ayrı ve kapalı bir seçenektir: yazının dilinde, kaynağa bağlanmadan, saklanmadan. OpenRouter'a kendiliğinden geçmez.
 - Anahtar yalnızca oturumluk saklanır.
-- İnceleme döngüsü (`review-gate.yml`): Codex inceler, `agent-workflow` birleştirir. Gerçek bir Codex yanıtıyla henüz sınanmadı; tanımadığı yanıtta birleştirmez, bekler.
+- İnceleme döngüsü (`review-gate.yml`): Codex inceler, `agent-workflow` birleştirir. Tanımadığı yanıtta birleştirmez, bekler.
+- Eşitleme, her kelimenin son eşitlenen halinin özetini, notunu ve anlam seçimlerini tutar; farkı ve hangi yanın neyi değiştirdiğini bundan bulur; yazma yollarının hiçbiri eşitlemeyi bilmek zorunda değildir.
+- Cümle ve adreslerin eşitlenmesi ayrı ve kapalı bir seçenektir; her cihazda ayrı seçilir.
+- `identity` izni kurulumda değil, giriş düğmesine basınca istenir.
 - Yarım kalan ücretli istek kendiliğinden tekrarlanmaz; kart "belirsiz" der, kullanıcı yeniden ister.
 
 ## Kod haritası

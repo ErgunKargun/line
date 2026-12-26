@@ -64,7 +64,7 @@ export function WordRow({ entry, scope, settings, t, active, docKey, setUndo }: 
         {card.translation ? <span className="translation" lang={word.targetLang}>{card.surfaceTranslation && card.translation ? `${card.translation.text} · ${card.surfaceTranslation}` : card.translation.text}</span>
           : word.sourceLang !== word.targetLang && <span className="missing">{card.enrichment.state === 'sent' || card.enrichment.state === 'pending' ? t('loading') : t('no_translation')}</span>}
         {definition && <span className="definition" lang={definition.lang}>{definition.text}</span>}
-        {scope === 'notebook' && main && <span className="origin">{main.docTitle || main.host}</span>}
+        {scope === 'notebook' && main && <span className="origin">{main.docTitle || main.host || t('other_device')}</span>}
         {(card.fromOtherContext || card.senseStatus === 'ambiguous') && <span className="origin">{t(card.fromOtherContext ? 'not_confirmed' : 'ambiguous')}</span>}
       </button>
       <button type="button" className="row-more" aria-expanded={open} aria-label={t('details_for', { word: word.surface })} onClick={() => setOpen(!open)}>
@@ -87,10 +87,10 @@ export function WordRow({ entry, scope, settings, t, active, docKey, setUndo }: 
             {encounters.map((enc) => (
               <li key={enc.id}>
                 <Sentence enc={enc} lang={word.sourceLang} fallback={t('sentence_not_stored')} />
-                <span className="origin">{enc.docTitle || enc.host} · {t('selections', { n: enc.selectionCount })}{meaningOf(entry, enc) && ` · ${meaningOf(entry, enc)}`}</span>
+                <span className="origin">{enc.docTitle || enc.host || t('other_device')} · {t('selections', { n: enc.selectionCount })}{meaningOf(entry, enc) && ` · ${meaningOf(entry, enc)}`}</span>
                 {enc.docKey === docKey
                   ? <button type="button" className="link" onClick={() => void goTo(enc)}>{t('go_to_sentence')}</button>
-                  : <a href={enc.docKey} target="_blank" rel="noreferrer noopener">{t('open_source')}</a>}
+                  : enc.docKey && <a href={enc.docKey} target="_blank" rel="noreferrer noopener">{t('open_source')}</a>}
               </li>
             ))}
           </ul>

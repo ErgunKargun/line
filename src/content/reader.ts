@@ -129,6 +129,9 @@ export class Reader {
   // ---- events ------------------------------------------------------------------
 
   private listen(): void {
+    // Lets the worker look for words from other devices while one article stays open.
+    const pulse = setInterval(() => document.visibilityState === 'visible' && void this.ask({ type: 'still-reading' }), 5 * 60_000);
+    this.listeners.signal.addEventListener('abort', () => clearInterval(pulse));
     const options = { signal: this.listeners.signal, passive: true, capture: true };
     const onTheme = () => this.marks.paint();
     document.addEventListener('dblclick', (e) => this.onDoubleClick(e), options);
