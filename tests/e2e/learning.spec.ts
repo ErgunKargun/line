@@ -155,3 +155,36 @@ test('local summary: off by default, then runs on this computer without any requ
   await expect(summary).toContainText('Türkçe');
   await expect(panel.getByRole('button', { name: 'Bu bilgisayarda özetle' })).toHaveCount(0);
 });
+
+for (const [answer, message] of [
+  ['unavailable', 'yeterli görünmüyor'],
+  ['downloadable', 'Bu bilgisayar uygun. İlk kullanımda'],
+  ['available', 'Bu bilgisayar uygun. Model hazır.'],
+] as const) {
+  test(`local summary setting explains the computer and follows it: ${answer}`, async ({ satir }) => {
+    await satir.context.addInitScript((a) => {
+      (globalThis as any).Summarizer = { availability: () => new Promise((done) => { (globalThis as any).answer = () => done(a); }) };
+    }, answer);
+    const options = await satir.options();
+    const section = options.locator('section', { hasText: 'Bu bilgisayarda özet' });
+    const choice = section.getByRole('checkbox');
+    await expect(section).toContainText('22 GB boş disk');
+    await expect(section.getByRole('status')).toHaveText('Bu bilgisayar denetleniyor…');
+    await expect(choice).toBeDisabled();
+    await expect.poll(async () => {
+      await options.evaluate(() => (globalThis as any).answer());
+      return section.getByRole('status').textContent();
+    }).toContain(message);
+    if (answer === 'unavailable') {
+      await expect(choice).toBeDisabled();
+      // A choice made earlier, or restored from a backup, can still be taken back.
+      await satir.setSettings({ localSummary: true });
+      await choice.click();
+      await expect(choice).not.toBeChecked();
+      await expect(choice).toBeDisabled();
+    } else {
+      await choice.click();
+      await expect(choice).toBeChecked();
+    }
+  });
+}
