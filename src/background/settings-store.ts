@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { parseSettings, type Settings } from '../core/settings';
 
 const SETTINGS = 'settings';
@@ -28,6 +29,23 @@ export async function loadApiKey(): Promise<string> {
 }
 export const saveApiKey = (key: string): Promise<void> =>
   key ? chrome.storage.session.set({ [API_KEY]: key }) : chrome.storage.session.remove(API_KEY);
+
+const ACCOUNT = 'account';
+const accountSchema = z.object({
+  token: z.string(), email: z.string(), paidUntil: z.number().nullable(),
+  triedAt: z.number().nullable(), syncedAt: z.number().nullable(),
+  /** Words too large to sync. */
+  skipped: z.number(),
+  error: z.enum(['offline', 'no_permission', 'cancelled', 'signed_out', 'plan_required', 'notebook_full', 'newer_format', 'server_down']).nullable(),
+});
+export type Account = z.infer<typeof accountSchema>;
+
+/** Kept across restarts, so sync goes on without a new sign-in. */
+export async function loadAccount(): Promise<Account | null> {
+  return accountSchema.safeParse((await chrome.storage.local.get(ACCOUNT))[ACCOUNT]).data ?? null;
+}
+export const saveAccount = (account: Account | null): Promise<void> =>
+  account ? chrome.storage.local.set({ [ACCOUNT]: account }) : chrome.storage.local.remove(ACCOUNT);
 
 /** Page scripts get neither area; they receive a reduced copy of the settings by message. */
 export async function lockStorage(): Promise<void> {

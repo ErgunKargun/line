@@ -2,7 +2,7 @@
 
 İnternette okurken kelimeye çift tıkla; anlamını yerinde gör, defterine eklensin, kaybolmasın. Haber, blog, bilim, tarih, yemek, yazılım: her tür metinde çalışır.
 
-Satır bağımsız bir Chrome eklentisidir (Manifest V3, Chrome 138+). Hesabı ve sunucusu yoktur. Defter yalnızca bu cihazda, eklentinin kendi IndexedDB alanında durur.
+Satır bağımsız bir Chrome eklentisidir (Manifest V3, Chrome 138+). Hesap gerekmez. Defter bu cihazda, eklentinin kendi IndexedDB alanında durur; istersen Google ile giriş yapıp diğer cihazlarınla eşitleyebilirsin (ücretli üyelik).
 
 ## Kurulum
 
@@ -97,17 +97,30 @@ Karta bakmak yanıt sayılmaz.
 
 **Bu bilgisayarda özet.** Ayarlardan açarsan Chrome'un kendi modeli yazıyı bilgisayarında özetler. Anahtar ve ücret istemez, metin dışarı çıkmaz, özet kaydedilmez. Kapalı gelir. Özet yazının dilinde olur; hangi dillerin çalıştığını Chrome belirler, Türkçe yoktur. Maddeler kaynak paragrafa bağlanmaz ve doğruluk denetiminden geçmez; Chrome bu bilgiyi vermiyor. Model ilk kullanımda iner ve güçlü bir bilgisayar ister. Uygun değilse Satır bunu söyler, OpenRouter'a kendiliğinden geçmez.
 
+## Hesap ve eşitleme
+
+Ayarlar → *Hesap ve eşitleme* → **Google ile giriş yap**. Kelimeler, anlamlar, notlar ve tekrar tarihleri diğer cihazlarınla eşitlenir. Cümleler ve sayfa adresleri kapalı gelen ayrı bir seçenektir; kapalıyken diğer cihaz kelimeyi cümlesiyle değil tanımıyla sorar.
+
+- Değişiklikler birkaç saniye içinde gider. Diğer cihazlardan gelenler okurken en geç beş dakikada bir alınır.
+- Aynı kelime iki cihazda birden değişirse iki hali birleştirilir. Bir cihazda düzenlenip ötekinde silinen kelime kalır.
+- Göndermek üyelik ister; almak istemez.
+- Defter sunucuda şifrelidir ama anahtar da oradadır; uçtan uca şifreleme değildir.
+
+Sunucu ayrı ve kapalı bir depodadır (`line-server`). Adresi `src/core/server.ts` içindedir.
+
 ## İzinler
 
 | İzin | Neden | Ne zaman |
 |---|---|---|
 | `activeTab` | Simgeye bastığın sekmeyi okumak | Yalnızca sen basınca; o sayfadan ayrılınca biter |
 | `scripting` | Okuma betiğini o sekmeye koymak | Sekme veya site izni varken |
-| `storage` | Ayarlar; oturumluk anahtar | Her zaman |
+| `storage` | Ayarlar; oturumluk anahtar; giriş yaptıysan hesap oturumu | Her zaman |
+| `identity` (isteğe bağlı) | Google ile giriş penceresi | Giriş düğmesine basınca |
 | `sidePanel` | Yan panel | Her zaman |
 | `contextMenus` | Sağ tık menüsünde seçimi eklemek | Her zaman |
 | Site erişimi (isteğe bağlı) | "Bu sitede hep açık" | Yalnızca onayladığın site |
 | `openrouter.ai` (isteğe bağlı) | Çeviri ve özet | Yalnızca OpenRouter'ı açınca |
+| Eşitleme sunucusu (isteğe bağlı) | Hesap ve eşitleme | Giriş düğmesine basınca |
 
 Parola ve form alanları, düzenleyiciler, kod blokları, gizli öğeler ile posta, ödeme ve hesap siteleri okunmaz. "Hiç çalışmasın" listesi her izinden önce gelir.
 
@@ -115,9 +128,9 @@ Parola ve form alanları, düzenleyiciler, kod blokları, gizli öğeler ile pos
 
 | Veri | Durduğu yer | Dışarı çıkar mı? |
 |---|---|---|
-| Kelime, anlam, not, tekrar tarihi | Bu cihaz | Hayır. Yalnızca sen dışa aktarırsan |
-| Kaynak cümle ve çevresi | Bu cihaz; ayardan kapatılabilir | OpenRouter açıksa ve cümle gönderimi açıksa seçimin geçtiği kısaltılmış tek cümle |
-| Sayfa adresi ve başlığı | Bu cihaz | Hayır |
+| Kelime, anlam, not, tekrar tarihi | Bu cihaz; giriş yaptıysan eşitleme sunucusu | Yalnızca giriş yaparsan veya dışa aktarırsan |
+| Kaynak cümle ve çevresi | Bu cihaz; ayardan kapatılabilir | OpenRouter açıksa ve cümle gönderimi açıksa seçimin geçtiği kısaltılmış tek cümle. Eşitlemede yalnızca ayrıca seçersen |
+| Sayfa adresi ve başlığı | Bu cihaz | Yalnızca eşitlemede ayrıca seçersen |
 | Makale metni | Kalıcı tutulmaz | Yalnızca OpenRouter özeti için, önizleyip onayladığında |
 | API anahtarı | Oturum belleği | Yalnızca `openrouter.ai`; yedeğe ve CSV'ye girmez |
 | Özetler | OpenRouter özeti bu cihazda önbellekte; yerel özet saklanmaz | Hayır |

@@ -11,10 +11,35 @@ const BUILD = new URL('../../.output/chrome-mv3', import.meta.url).pathname;
 
 type Handler = (body: any, n: number) => { status?: number; headers?: Record<string, string>; json?: unknown; delay?: number; drop?: boolean };
 
+/** Local stand-in for the sync server: signs in at once and keeps one notebook in memory. */
+export class FakeAccountServer {
+  readonly requests: Array<{ method: string; path: string; auth: string | undefined; body: any }> = [];
+  readonly items = new Map<string, { rev: number; value: any }>();
+  rev = 0;
+  answer(method: string, url: URL, auth: string | undefined, body: any): { status: number; json?: unknown; location?: string } {
+    this.requests.push({ method, path: url.pathname, auth, body });
+    switch (`${method} ${url.pathname}`) {
+      case 'GET /auth/google': return { status: 302, location: `https://${url.searchParams.get('extension')}.chromiumapp.org/?code=test-code` };
+      case 'POST /auth/session': return { status: 200, json: { token: 'test-session-token-0123456789' } };
+      case 'GET /me': return { status: 200, json: { email: 'reader@example.com', paidUntil: 4_000_000_000_000 } };
+      case 'GET /sync': {
+        const after = Number(url.searchParams.get('after'));
+        return { status: 200, json: { items: [...this.items].filter(([, i]) => i.rev > after).map(([key, i]) => ({ key, ...i })), cursor: String(this.rev), more: false } };
+      }
+      case 'POST /sync':
+        this.rev++;
+        for (const { key, value } of body.items) this.items.set(key, { rev: this.rev, value });
+        return { status: 200, json: { saved: body.items.map((i: any) => ({ key: i.key, rev: this.rev })), conflicts: [] } };
+      default: return { status: 204 };
+    }
+  }
+}
+
 /** Local stand-in for openrouter.ai. Replies are test data, never recorded from the real service. */
 export class FakeOpenRouter {
   readonly requests: Array<{ path: string; auth: string | undefined; body: any }> = [];
   handler: Handler = () => ({ status: 500 });
+  readonly account = new FakeAccountServer();
   constructor(readonly server: Server) {}
   get chats() {
     return this.requests.filter((r) => r.path.endsWith('/chat/completions'));
@@ -274,7 +299,7 @@ interface Options {
 }
 
 export const test = base.extend<Options & { openrouter: FakeOpenRouter; satir: Satir }>({
-  hostPermissions: [[`${SITE.replace(/:\d+$/, '')}/*`, 'https://openrouter.ai/*'], { option: true }],
+  hostPermissions: [[`${SITE.replace(/:\d+$/, '')}/*`, 'https://openrouter.ai/*', 'https://line-server.invalid/*'], { option: true }],
   openrouter: async ({}, use) => {
     const dir = mkdtempSync(join(tmpdir(), 'satir-cert-'));
     execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=openrouter.ai', '-keyout', join(dir, 'k.pem'), '-out', join(dir, 'c.pem')], { stdio: 'ignore' });
@@ -287,6 +312,10 @@ export const test = base.extend<Options & { openrouter: FakeOpenRouter; satir: S
         const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
         if (req.method === 'OPTIONS') return void res.writeHead(204, cors).end();
         const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : null;
+        if (req.headers.host?.startsWith('line-server')) {
+          const { status, json, location } = fake.account.answer(req.method!, new URL(req.url!, 'https://line-server.invalid'), req.headers.authorization, body);
+          return void res.writeHead(status, { 'content-type': 'application/json', ...(location && { location }) }).end(json === undefined ? undefined : JSON.stringify(json));
+        }
         fake.requests.push({ path: req.url!, auth: req.headers.authorization, body });
         const reply = fake.handler(body, fake.requests.length);
         setTimeout(() => {
@@ -307,14 +336,17 @@ export const test = base.extend<Options & { openrouter: FakeOpenRouter; satir: S
     const extension = join(dir, 'extension');
     cpSync(BUILD, extension, { recursive: true });
     const manifest = JSON.parse(readFileSync(join(extension, 'manifest.json'), 'utf8'));
-    if (hostPermissions.length) manifest.host_permissions = hostPermissions;
+    if (hostPermissions.length) {
+      manifest.host_permissions = hostPermissions;
+      manifest.permissions.push('identity');
+    }
     writeFileSync(join(extension, 'manifest.json'), JSON.stringify(manifest));
     const port = (openrouter.server.address() as AddressInfo).port;
     const context = await chromium.launchPersistentContext(join(dir, 'profile'), {
       channel: 'chromium', viewport: { width: 1000, height: 720 }, locale: 'tr-TR',
       args: [
         `--disable-extensions-except=${extension}`, `--load-extension=${extension}`, '--no-proxy-server', '--enable-unsafe-extension-debugging', '--ignore-certificate-errors',
-        `--host-resolver-rules=MAP openrouter.ai 127.0.0.1:${port}, MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost`,
+        `--host-resolver-rules=MAP openrouter.ai 127.0.0.1:${port}, MAP line-server.invalid 127.0.0.1:${port}, MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost`,
       ],
     });
     const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));

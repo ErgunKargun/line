@@ -1,0 +1,183 @@
+import type { Settings } from '../core/settings';
+import { syncValue } from '../core/sync';
+import type { Store, SyncChange } from '../db/store';
+import { AccountError, deleteAccount, getProfile, pull, push, signIn, signOut, type AccountErrorCode } from '../providers/account';
+import type { Account } from './settings-store';
+
+// Below the server's limits of 100 words, 1 MB a request and 200 000 characters a word.
+const MAX_ITEMS = 100;
+const MAX_BYTES = 900_000;
+const MAX_ITEM = 190_000;
+const ROUNDS = 5;
+const DELAY = 4000;
+const STALE = 5 * 60_000;
+
+export interface SyncDeps {
+  store: Store;
+  settings: () => Promise<Settings>;
+  load: () => Promise<Account | null>;
+  save: (account: Account | null) => Promise<void>;
+  allowed: () => Promise<boolean>;
+  /** Words arrived from another device. */
+  received: () => void;
+  /** The account or its state changed. */
+  changed: () => void;
+}
+
+export class Syncer {
+  private running: Promise<void> | null = null;
+  private again = false;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+
+  constructor(private readonly deps: SyncDeps) {}
+
+  /** After an edit: waits a moment so a burst of changes travels together. */
+  soon(): void {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => void this.sync(), DELAY);
+  }
+
+  /** While reading: looks for news from other devices now and then. */
+  async refresh(): Promise<void> {
+    const account = await this.deps.load();
+    if (account && Date.now() - (account.triedAt ?? 0) > STALE) await this.sync();
+  }
+
+  async signIn(): Promise<void> {
+    if (!(await this.deps.allowed())) throw new AccountError('no_permission');
+    const token = await signIn();
+    const profile = await getProfile(token);
+    await this.idle();
+    await this.deps.store.resetSync();
+    await this.deps.save({ ...profile, token, triedAt: null, syncedAt: null, skipped: 0, error: null });
+    this.deps.changed();
+    void this.sync();
+  }
+
+  /** The words stay on this device. */
+  async signOut(): Promise<void> {
+    const account = await this.deps.load();
+    await this.forget();
+    // The session also ends by itself; being offline must not keep the user signed in here.
+    if (account) await signOut(account.token).catch(() => undefined);
+  }
+
+  /** Deletes the account and every synced word on the server, then signs out. */
+  async deleteAccount(): Promise<void> {
+    const account = await this.deps.load();
+    if (!account) return;
+    await deleteAccount(account.token);
+    await this.forget();
+  }
+
+  private async forget(): Promise<void> {
+    clearTimeout(this.timer);
+    await this.deps.save(null);
+    await this.idle();
+    await this.deps.store.resetSync();
+    this.deps.changed();
+  }
+
+  private async idle(): Promise<void> {
+    while (this.running) await this.running;
+  }
+
+  /** One run at a time; a call during a run starts another one after it. */
+  sync(): Promise<void> {
+    if (this.running) {
+      this.again = true;
+      return this.running;
+    }
+    this.running = (async () => {
+      try {
+        do {
+          this.again = false;
+          await this.run();
+        } while (this.again);
+      } finally {
+        this.running = null;
+      }
+    })();
+    return this.running;
+  }
+
+  private async run(): Promise<void> {
+    const account = await this.deps.load();
+    if (!account) return;
+    let error: AccountErrorCode | null = null;
+    let skipped = account.skipped;
+    let profile = { email: account.email, paidUntil: account.paidUntil };
+    try {
+      if (!(await this.deps.allowed())) throw new AccountError('no_permission');
+      profile = await getProfile(account.token);
+      skipped = await this.exchange(account.token);
+    } catch (reason) {
+      if (!(reason instanceof AccountError)) console.error('sync failed', reason instanceof Error ? reason.name : '');
+      error = reason instanceof AccountError ? reason.code : 'server_down';
+    }
+    // Signed out, or in as someone else, while the run was going.
+    if ((await this.deps.load())?.token !== account.token) return;
+    const now = Date.now();
+    await this.deps.save({ ...account, ...profile, triedAt: now, syncedAt: error ? account.syncedAt : now, skipped, error });
+    this.deps.changed();
+  }
+
+  /** Receives, joins, sends; repeats when another device was faster. Returns how many words were too large to send. */
+  private async exchange(token: string): Promise<number> {
+    const { store } = this.deps;
+    for (let round = 0; round < ROUNDS; round++) {
+      const { syncContext: withPages, storeSentences } = await this.deps.settings();
+      await this.receive(token, { withPages, storeSentences });
+      const all = await store.syncChanges(withPages);
+      const { batches, skipped } = pack(all);
+      let conflicts = 0;
+      for (const { items, body } of batches) {
+        const reply = await push(token, body);
+        const hashes = new Map(items.map((i) => [i.key, i.hash]));
+        await store.markSynced(reply.saved.flatMap(({ key, rev }) => ({ key, rev, hash: hashes.get(key) ?? '' })));
+        conflicts += reply.conflicts.length;
+      }
+      if (!conflicts) return skipped;
+    }
+    throw new AccountError('server_down');
+  }
+
+  private async receive(token: string, prefs: { withPages: boolean; storeSentences: boolean }): Promise<void> {
+    const { store } = this.deps;
+    let changed = false;
+    try {
+      for (let more = true; more; ) {
+        const reply = await pull(token, await store.syncCursor());
+        for (const item of reply.items) changed = (await store.applyRemote(item, prefs)) || changed;
+        await store.setSyncCursor(reply.cursor);
+        more = reply.more;
+      }
+    } finally {
+      if (changed) this.deps.received();
+    }
+  }
+}
+
+function pack(changes: readonly SyncChange[]): { batches: Array<{ items: SyncChange[]; body: string }>; skipped: number } {
+  const batches: Array<{ items: SyncChange[]; body: string }> = [];
+  let bytes = 0;
+  let skipped = 0;
+  for (const change of changes) {
+    const text = JSON.stringify({ key: change.key, base: change.base, value: change.value });
+    if (text.length > MAX_ITEM || !syncValue.nullable().safeParse(change.value).success) {
+      skipped++;
+      continue;
+    }
+    const size = new TextEncoder().encode(text).length + 1;
+    const last = batches.at(-1);
+    if (last && last.items.length < MAX_ITEMS && bytes + size <= MAX_BYTES) {
+      last.items.push(change);
+      last.body += `,${text}`;
+      bytes += size;
+    } else {
+      batches.push({ items: [change], body: text });
+      bytes = size;
+    }
+  }
+  return { batches, skipped };
+}

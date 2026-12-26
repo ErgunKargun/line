@@ -4,11 +4,13 @@ import { isUsable, pairSupport, type PairSupport } from '../core/capabilities';
 import { toCsv } from '../core/csv';
 import type { MessageKey, Translate } from '../core/i18n';
 import { languageName, LANGUAGES } from '../core/languages';
+import { SERVER } from '../core/server';
 import type { Settings } from '../core/settings';
 import { parseHostRule } from '../core/url';
 import { downloadTranslator, translatorAvailability } from '../providers/chrome-ai';
 import { localSummaryStatus, type LocalSummaryStatus } from '../providers/chrome-summary';
 import type { ModelInfo } from '../providers/openrouter';
+import type { AccountState } from '../messages';
 import { send } from '../send';
 import { openShared, usePanelEvents, useSettings } from '../ui/hooks';
 
@@ -40,6 +42,7 @@ export function Options() {
       <Privacy {...props} />
       <LocalSummary {...props} />
       <Online {...props} />
+      <AccountSection {...props} />
       <Data {...props} />
       <section>
         <h2>{t('section_about')}</h2>
@@ -418,6 +421,60 @@ function Online({ settings, t, update }: SectionProps) {
           {usage.unknownCost > 0 && ` ${t('usage_unknown', { n: usage.unknownCost })}`}</p>
       )}
       <div><button type="button" className="secondary" onClick={() => void send({ type: 'clear-cache' }).then(() => setMessage(t('cache_cleared')))}>{t('clear_cache')}</button></div>
+    </section>
+  );
+}
+
+const ACCOUNT_ERRORS = ['offline', 'no_permission', 'cancelled', 'signed_out', 'plan_required', 'notebook_full', 'newer_format', 'server_down'] as const;
+
+function AccountSection({ settings, t, update }: SectionProps) {
+  const [account, setAccount] = useState<AccountState | null>(null);
+  const [busy, setBusy] = useState<'account_waiting' | 'account_syncing' | null>(null);
+  const [problem, setProblem] = useState<MessageKey | null>(null);
+  const refresh = useCallback(async () => setAccount(await send<AccountState | null>({ type: 'account' })), []);
+  useEffect(() => void refresh(), [refresh]);
+  usePanelEvents((e) => e.event === 'account' && void refresh());
+  const run = async (type: 'sign-in' | 'sync-now' | 'sign-out' | 'delete-account', label: typeof busy = null) => {
+    setProblem(null);
+    setBusy(label);
+    try {
+      setAccount(await send<AccountState | null>({ type }));
+    } catch (error) {
+      const code = ACCOUNT_ERRORS.find((c) => error instanceof Error && c === error.message);
+      setProblem(code ? `account_err_${code}` : 'action_failed');
+    }
+    setBusy(null);
+  };
+  const signIn = async () => {
+    if (!(await chrome.permissions.request({ permissions: ['identity'], origins: [`${SERVER}/*`] }).catch(() => false))) return setProblem('account_err_no_permission');
+    await run('sign-in', 'account_waiting');
+  };
+  const date = (at: number) => new Date(at).toLocaleString(settings.uiLang, { dateStyle: 'medium', timeStyle: 'short' });
+  const warning = problem ?? (account?.error && `account_err_${account.error}` as const);
+  const signInButton = <button type="button" className="secondary" disabled={busy !== null} onClick={() => void signIn()}>{t('account_sign_in')}</button>;
+  return (
+    <section>
+      <h2>{t('section_account')}</h2>
+      <p>{t('account_help')}</p>
+      <Check label={t('account_context')} help={t('account_context_help')} checked={settings.syncContext} onChange={(syncContext) => void update({ syncContext })} />
+      {account ? (
+        <>
+          <p>{t('account_signed_in', { email: account.email })}</p>
+          <p className="hint">
+            {account.syncedAt ? t('account_synced', { date: date(account.syncedAt) }) : t('account_never')}
+            {account.paidUntil !== null && ` · ${t('account_paid_until', { date: date(account.paidUntil) })}`}
+          </p>
+          {account.skipped > 0 && <p className="warn">{t('account_skipped', { n: account.skipped })}</p>}
+          <div className="inline">
+            {account.error === 'signed_out' || account.error === 'no_permission' ? signInButton
+              : <button type="button" className="secondary" disabled={busy !== null} onClick={() => void run('sync-now', 'account_syncing')}>{t('account_sync_now')}</button>}
+            <button type="button" className="secondary" disabled={busy !== null} onClick={() => void run('sign-out')}>{t('account_sign_out')}</button>
+            <button type="button" className="secondary" disabled={busy !== null} onClick={() => { if (confirm(t('account_delete_confirm'))) void run('delete-account'); }}>{t('account_delete')}</button>
+          </div>
+        </>
+      ) : <div>{signInButton}</div>}
+      <p className="hint" role="status">{busy && t(busy)}</p>
+      {warning && <p className="warn" role="alert">{t(warning)}</p>}
     </section>
   );
 }

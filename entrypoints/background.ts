@@ -3,15 +3,18 @@ import {
   activate, describeDocument, dropGrant, getGrant, grantedTabs, revokeStale, syncSites, tabState, toPage, verifySender,
 } from '../src/background/access';
 import { Notebook } from '../src/background/notebook';
-import { lockStorage, loadApiKey, loadSettings, onSettings, saveSettings } from '../src/background/settings-store';
+import { lockStorage, loadAccount, loadApiKey, loadSettings, onSettings, saveAccount, saveSettings } from '../src/background/settings-store';
 import { parseBackup } from '../src/core/backup';
 import { contentHash } from '../src/core/article';
 import { Summarizer } from '../src/background/summarizer';
+import { Syncer } from '../src/background/syncer';
+import { SERVER } from '../src/core/server';
 import { translator } from '../src/core/i18n';
 import { readerSettings } from '../src/core/settings';
 import { cleanUrl } from '../src/core/url';
 import { Store } from '../src/db/store';
-import { panelRequest, readerRequest, type ExtractReply, type HelloReply, type KnownWord, type Mark, type PageCommand, type PanelEvent, type PanelRequest, type ReaderRequest, type Reply } from '../src/messages';
+import { panelRequest, type AccountState, readerRequest, type ExtractReply, type HelloReply, type KnownWord, type Mark, type PageCommand, type PanelEvent, type PanelRequest, type ReaderRequest, type Reply } from '../src/messages';
+import { AccountError } from '../src/providers/account';
 import { listModels, OPENROUTER_ORIGIN, ProviderError } from '../src/providers/openrouter';
 import type { Encounter, Word } from '../src/core/types';
 
@@ -34,11 +37,25 @@ export default defineBackground(() => {
     // Before any new work: whatever was in flight belonged to a worker that no longer exists.
     void notebook.recover();
     const summarizer = new Summarizer({ store, notebook, progress: (done, total) => tellPanels({ event: 'summary', progress: { done, total } }) });
-    return { store, notebook, summarizer };
+    const syncer = new Syncer({
+      store,
+      settings: loadSettings,
+      load: loadAccount,
+      save: saveAccount,
+      allowed: () => chrome.permissions.contains({ permissions: ['identity'], origins: [`${SERVER}/*`] }),
+      received: () => void refreshPages(),
+      changed: () => tellPanels({ event: 'account' }),
+    });
+    void syncer.refresh();
+    return { store, notebook, summarizer, syncer };
   })();
+
+  /** Every local change of the notebook passes here on its way to the other devices. */
+  const syncSoon = () => void services.then(({ syncer }) => syncer.soon());
 
   async function wordChanged(store: Store, notebook: Notebook, wordId: string): Promise<void> {
     tellPanels({ event: 'words', wordId });
+    syncSoon();
     const tabs = await grantedTabs();
     if (!tabs.length) return;
     const entry = await store.entry(wordId);
@@ -56,7 +73,7 @@ export default defineBackground(() => {
   // ---- messages --------------------------------------------------------------
 
   async function fromReader(message: ReaderRequest, sender: chrome.runtime.MessageSender): Promise<unknown> {
-    const { store, notebook } = await services;
+    const { store, notebook, syncer } = await services;
     const settings = await loadSettings();
     const url = message.type === 'hello' ? message.url : message.type === 'save' || message.type === 'preview' ? message.selection.url : undefined;
     const page = await verifySender(sender, settings, message.type === 'hello', url);
@@ -66,6 +83,7 @@ export default defineBackground(() => {
         const docKey = cleanUrl(message.url);
         await describeDocument(page.tabId, page.documentId, docKey, message.title, message.instance);
         tellPanels({ event: 'tab', tabId: page.tabId });
+        void syncer.refresh();
         const [words, encounters] = await Promise.all([store.words(), store.inDocument(docKey)]);
         const steps = new Map(words.map((w) => [w.id, w.review.step]));
         return {
@@ -105,6 +123,7 @@ export default defineBackground(() => {
         const restored = await store.restore(message.undoId);
         for (const { tabId, grant } of await grantedTabs()) if (grant.docKey) await toPage(tabId, { type: 'settings' });
         tellPanels({ event: 'words', wordId: null });
+        syncSoon();
         return restored;
       }
       case 'choose':
@@ -113,7 +132,7 @@ export default defineBackground(() => {
       case 'redirect': {
         const entry = await store.entryByEncounter(message.encounterId);
         const card = await notebook.redirect(message.encounterId, message.direction, message.liveSentence);
-        if (entry) {
+        if (entry?.encounter.host) {
           const { siteDirections } = await loadSettings();
           await saveSettings({ siteDirections: { ...siteDirections, [entry.encounter.host]: message.direction } });
         }
@@ -137,7 +156,7 @@ export default defineBackground(() => {
   }
 
   async function fromPanel(message: PanelRequest): Promise<unknown> {
-    const { store, notebook, summarizer } = await services;
+    const { store, notebook, summarizer, syncer } = await services;
     switch (message.type) {
       case 'tab-state':
         return tabState(message.tabId, await loadSettings());
@@ -172,11 +191,13 @@ export default defineBackground(() => {
         if (!parsed.ok) throw new Error(parsed.problem);
         const result = await store.importAll(parsed.data);
         await refreshPages();
+        syncSoon();
         return { ...result, settings: parsed.data.settings ?? null };
       }
       case 'purge-sentences':
         await store.purgeSentences();
         await refreshPages();
+        syncSoon();
         return true;
       case 'clear-cache':
         await store.clearCache();
@@ -192,7 +213,28 @@ export default defineBackground(() => {
       case 'cancel-summary':
         summarizer.cancel();
         return true;
+      case 'account':
+        return accountState();
+      case 'sign-in':
+        await syncer.signIn();
+        return accountState();
+      case 'sync-now':
+        await syncer.sync();
+        return accountState();
+      case 'sign-out':
+        await syncer.signOut();
+        return null;
+      case 'delete-account':
+        await syncer.deleteAccount();
+        return null;
     }
+  }
+
+  async function accountState(): Promise<AccountState | null> {
+    const account = await loadAccount();
+    if (!account) return null;
+    const { token: _, ...state } = account;
+    return state;
   }
 
   async function refreshPages(): Promise<void> {
@@ -203,7 +245,7 @@ export default defineBackground(() => {
   chrome.runtime.onMessage.addListener((raw: unknown, sender, respond) => {
     if (sender.id !== chrome.runtime.id || typeof raw !== 'object' || raw === null || !('type' in raw)) return false;
     const reply = (value: Reply) => respond(value);
-    const fail = (error: unknown) => reply({ ok: false, error: error instanceof ProviderError ? error.code : error instanceof Error ? error.message : 'failed' });
+    const fail = (error: unknown) => reply({ ok: false, error: error instanceof ProviderError || error instanceof AccountError ? error.code : error instanceof Error ? error.message : 'failed' });
     const ownPage = sender.url?.startsWith(chrome.runtime.getURL('')) ?? false;
     const fromPage = readerRequest.safeParse(raw);
     if (fromPage.success && fromPage.data.type === 'open-panel') {
@@ -273,6 +315,7 @@ export default defineBackground(() => {
       await syncSites(settings);
       await buildMenus();
       await refreshPages();
+      syncSoon();
     })();
   });
   chrome.permissions.onRemoved.addListener(() => void loadSettings().then(async (s) => {
