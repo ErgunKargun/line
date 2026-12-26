@@ -98,6 +98,9 @@ export default defineBackground(() => {
       }
       case 'preview':
         return notebook.preview(message.selection);
+      case 'still-reading':
+        await syncer.refresh();
+        return true;
       default:
         return shared(message);
     }
@@ -112,7 +115,7 @@ export default defineBackground(() => {
   }
 
   /** Requests that mean the same thing from a page card and from the panel. */
-  async function shared(message: Exclude<ReaderRequest, { type: 'hello' | 'save' | 'preview' }>): Promise<unknown> {
+  async function shared(message: Exclude<ReaderRequest, { type: 'hello' | 'save' | 'preview' | 'still-reading' }>): Promise<unknown> {
     const { store, notebook } = await services;
     switch (message.type) {
       case 'card':
@@ -258,7 +261,7 @@ export default defineBackground(() => {
     if (ownPage) {
       const own = panelRequest.safeParse(raw);
       const job = own.success ? fromPanel(own.data)
-        : fromPage.success && !['hello', 'save', 'preview'].includes(fromPage.data.type) ? shared(fromPage.data as Parameters<typeof shared>[0])
+        : fromPage.success && !['hello', 'save', 'preview', 'still-reading'].includes(fromPage.data.type) ? shared(fromPage.data as Parameters<typeof shared>[0])
         : null;
       if (!job) return false;
       job.then((value) => reply({ ok: true, value }), fail);

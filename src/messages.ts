@@ -35,6 +35,7 @@ export const readerRequest = z.discriminatedUnion('type', [
   z.object({ type: z.literal('retry'), encounterId: id, liveSentence }),
   z.object({ type: z.literal('cancel'), encounterId: id }),
   z.object({ type: z.literal('open-panel') }),
+  z.object({ type: z.literal('still-reading') }),
 ]);
 export type ReaderRequest = z.infer<typeof readerRequest>;
 

@@ -101,8 +101,8 @@ Karta bakmak yanıt sayılmaz.
 
 Ayarlar → *Hesap ve eşitleme* → **Google ile giriş yap**. Kelimeler, anlamlar, notlar ve tekrar tarihleri diğer cihazlarınla eşitlenir. Cümleler ve sayfa adresleri kapalı gelen ayrı bir seçenektir; kapalıyken diğer cihaz kelimeyi cümlesiyle değil tanımıyla sorar.
 
-- Değişiklikler birkaç saniye içinde gider. Diğer cihazlardan gelenler okurken en geç beş dakikada bir alınır.
-- Aynı kelime iki cihazda birden değişirse iki hali birleştirilir. Bir cihazda düzenlenip ötekinde silinen kelime kalır.
+- Değişiklikler birkaç saniye içinde gider. Diğer cihazlardan gelenler yazı açıkken yaklaşık beş dakikada bir alınır.
+- Aynı kelime iki cihazda birden değişirse iki hali birleştirilir; not ve anlam seçimi gibi yalnızca bir yanda değişenler korunur. Bir cihazda düzenlenip ötekinde silinen kelime kalır.
 - Göndermek üyelik ister; almak istemez.
 - Defter sunucuda şifrelidir ama anahtar da oradadır; uçtan uca şifreleme değildir.
 

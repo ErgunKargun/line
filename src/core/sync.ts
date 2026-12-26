@@ -71,3 +71,50 @@ export function addsPages(value: SyncValue, to: SyncValue): boolean {
     return e.page !== null && (!page || (e.page.sentence !== null && page.sentence === null));
   });
 }
+
+/** The user's own decisions at the last agreement. Comparing with it shows which side changed what. */
+export interface SyncBase {
+  note: string;
+  difficult: boolean;
+  /** Encounter id → meaning and how it was found. */
+  choices: Record<string, string>;
+}
+
+const choiceOf = (e: Pick<Encounter, 'senseId' | 'senseStatus'>, senses: ReadonlyArray<Pick<Sense, 'id' | 'senseKey'>>): string =>
+  `${e.senseStatus}|${senses.find((s) => s.id === e.senseId)?.senseKey ?? ''}`;
+
+export const syncBase = ({ word: { note, difficult }, encounters, senses }: Pick<SyncValue, 'word' | 'encounters' | 'senses'>): SyncBase => ({
+  note, difficult, choices: Object.fromEntries(encounters.map((e) => [e.id, choiceOf(e, senses)])),
+});
+
+export interface SyncPlan {
+  /** Changed only on the other device, so its value wins. */
+  word: Partial<Pick<Word, 'note' | 'difficult'>>;
+  /** Encounters whose meaning was changed only there, with the meaning's key. */
+  choices: Array<{ encounter: Encounter; senseKey: string }>;
+  /** Encounters deleted there and untouched here. */
+  gone: string[];
+  /** Encounters deleted here and untouched there. */
+  dropped: string[];
+}
+
+/** Splits a two-sided change into the parts only one side made. What both sides changed is left to the ordinary merge. */
+export function planJoin(base: SyncBase, local: WordRecords, incoming: WordRecords): SyncPlan {
+  const plan: SyncPlan = { word: {}, choices: [], gone: [], dropped: [] };
+  if (local.word.note === base.note) plan.word.note = incoming.word.note;
+  else if (incoming.word.note === base.note) plan.word.note = local.word.note;
+  if (local.word.difficult === base.difficult) plan.word.difficult = incoming.word.difficult;
+  else plan.word.difficult = local.word.difficult;
+  const mine = new Map(local.encounters.map((e) => [e.id, e]));
+  const theirs = new Map(incoming.encounters.map((e) => [e.id, e]));
+  for (const [id, agreed] of Object.entries(base.choices)) {
+    const here = mine.get(id);
+    const there = theirs.get(id);
+    const untouchedHere = here && choiceOf(here, local.senses) === agreed;
+    const untouchedThere = there && choiceOf(there, incoming.senses) === agreed;
+    if (!there && untouchedHere) plan.gone.push(id);
+    if (!here && untouchedThere) plan.dropped.push(id);
+    if (there && untouchedHere && !untouchedThere) plan.choices.push({ encounter: there, senseKey: incoming.senses.find((s) => s.id === there.senseId)?.senseKey ?? '' });
+  }
+  return plan;
+}

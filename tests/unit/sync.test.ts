@@ -160,6 +160,65 @@ describe('sync between devices', () => {
     expect(server.pushes).toHaveLength(before);
   });
 
+  it('does not undo an edit because something else changed on the other device', async () => {
+    const [a, b] = [await device({ syncContext: true }), await device({ syncContext: true })];
+    const id = await a.add('harvest');
+    await a.store.updateWord(id, { note: 'old' });
+    await a.add('harvest', 'A second harvest came.');
+    await a.sync();
+    await b.sync();
+    const onB = (await b.entry('harvest'))!;
+    // A chooses another meaning, rewrites the note and deletes one record.
+    const [second, first] = (await a.entry('harvest'))!.encounters;
+    await a.store.chooseSense(first!.id, { sense: meaning('harvest', 'ürün') });
+    await a.store.updateWord(id, { note: 'new' });
+    await a.store.undoCapture(second!.id);
+    // B later marks the word, selects it again and reviews it.
+    await b.store.updateWord(onB.word.id, { difficult: true });
+    await b.add('harvest', 'A third harvest came.');
+    await a.sync();
+    await b.sync();
+    await a.sync();
+    for (const d of [a, b]) {
+      const entry = (await d.entry('harvest'))!;
+      expect(entry.word).toMatchObject({ note: 'new', difficult: true });
+      expect(entry.encounters.map((e) => e.sentence).sort()).toEqual(['A third harvest came.', 'The harvest is here.']);
+      const chosen = entry.encounters.find((e) => e.id === first!.id)!;
+      expect(chosen.senseStatus).toBe('chosen');
+      expect(entry.senses.find((s) => s.id === chosen.senseId)?.translation).toBe('ürün');
+    }
+  });
+
+  it('keeps a deletion made here when the other device changed something else', async () => {
+    const [a, b] = [await device(), await device()];
+    const id = await a.add('harvest');
+    await a.add('harvest', 'A second harvest came.');
+    await a.sync();
+    await b.sync();
+    await a.store.updateWord(id, { note: 'a' });
+    await a.sync();
+    await b.store.undoCapture((await b.entry('harvest'))!.encounters[0]!.id);
+    await b.sync();
+    await a.sync();
+    for (const d of [a, b]) {
+      expect((await d.entry('harvest'))!.encounters).toHaveLength(1);
+      expect((await d.entry('harvest'))!.word.note).toBe('a');
+    }
+  });
+
+  it('keeps a definition the other device found meanwhile', async () => {
+    const [a, b] = [await device(), await device()];
+    const id = await a.add('harvest');
+    await a.sync();
+    await b.sync();
+    await b.store.addDefinition((await b.entry('harvest'))!.encounters[0]!.id, { lang: 'tr', text: 'Ekin toplama.', source: 'openrouter' }, null);
+    await b.sync();
+    await a.store.updateWord(id, { note: 'a' });
+    await a.sync();
+    await b.sync();
+    for (const d of [a, b]) expect((await d.entry('harvest'))!.senses[0]!.definitions).toHaveLength(2);
+  });
+
   it('joins the same word saved on two devices before the first sync', async () => {
     const [a, b] = [await device(), await device()];
     await a.add('harvest', 'One harvest.');

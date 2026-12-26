@@ -10,7 +10,8 @@ const MAX_BYTES = 900_000;
 const MAX_ITEM = 190_000;
 const ROUNDS = 5;
 const DELAY = 4000;
-const STALE = 5 * 60_000;
+// A little under the reader's five-minute signal, so no signal comes too early.
+const STALE = 4 * 60_000;
 
 export interface SyncDeps {
   store: Store;
@@ -133,8 +134,8 @@ export class Syncer {
       let conflicts = 0;
       for (const { items, body } of batches) {
         const reply = await push(token, body);
-        const hashes = new Map(items.map((i) => [i.key, i.hash]));
-        await store.markSynced(reply.saved.flatMap(({ key, rev }) => ({ key, rev, hash: hashes.get(key) ?? '' })));
+        const revs = new Map(reply.saved.map((s) => [s.key, s.rev]));
+        await store.markSynced(items.flatMap((item) => { const rev = revs.get(item.key); return rev === undefined ? [] : { ...item, rev }; }));
         conflicts += reply.conflicts.length;
       }
       if (!conflicts) return skipped;

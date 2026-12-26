@@ -3,7 +3,7 @@ import type { Backup } from '../core/backup';
 import { BACKUP_FORMAT } from '../core/backup';
 import { hash } from '../core/hash';
 import { newReview, schedule } from '../core/srs';
-import { addsPages, fromSyncValue, toSyncValue, type SyncValue, type WordRecords } from '../core/sync';
+import { addsPages, fromSyncValue, planJoin, syncBase, toSyncValue, type SyncBase, type SyncValue, type WordRecords } from '../core/sync';
 import { normalize } from '../core/text';
 import type {
   Definition, Direction, Encounter, EnrichmentState, FieldSource, Grade, ProviderErrorCode, Quote, ReviewLog, Sense, SenseStatus, Word,
@@ -46,6 +46,8 @@ export interface SyncRecord {
   key: string;
   rev: number;
   hash: string;
+  /** Null for a deleted word. */
+  base: SyncBase | null;
 }
 
 export interface SyncChange {
@@ -544,7 +546,9 @@ export class Store {
       const same = (await senses.index('byWord').getAll(wordId)).find((x) => x.senseKey === s.senseKey);
       const id = same?.id ?? ((await senses.get(s.id)) ? crypto.randomUUID() : s.id);
       senseIds.set(s.id, id);
-      if (!same || s.updatedAt > same.updatedAt) await senses.put({ ...s, id, wordId });
+      // A definition found later does not count as an edit, so with equal times the fuller record wins.
+      const newer = !same || s.updatedAt > same.updatedAt || (s.updatedAt === same.updatedAt && s.definitions.length > same.definitions.length);
+      if (newer) await senses.put({ ...s, id, wordId });
     }
     const encounters = tx.objectStore('encounters');
     for (const enc of data.encounters) {
@@ -642,9 +646,9 @@ export class Store {
     return changes;
   }
 
-  async markSynced(records: readonly SyncRecord[]): Promise<void> {
+  async markSynced(changes: ReadonlyArray<SyncChange & { rev: number }>): Promise<void> {
     const tx = this.db.transaction('sync', 'readwrite');
-    for (const record of records) await tx.store.put(record);
+    for (const { key, rev, hash: sent, value } of changes) await tx.store.put({ key, rev, hash: sent, base: value && syncBase(value) });
     await tx.done;
   }
 
@@ -677,16 +681,40 @@ export class Store {
     } else {
       const incoming = fromSyncValue(item.value, local?.word.id ?? crypto.randomUUID(), local?.encounters ?? [], prefs.storeSentences);
       if (local && !edited) await this.erase(tx as unknown as Tx, local);
-      await this.merge(tx as unknown as Tx, { ...incoming, words: [incoming.word] });
+      if (local && edited && record?.base) await this.join(tx as unknown as Tx, local, incoming, record.base);
+      else await this.merge(tx as unknown as Tx, { ...incoming, words: [incoming.word] });
       const now = await read();
       if (now && !edited) {
         const value = toSyncValue(now, prefs.withPages);
         if (!addsPages(value, item.value)) agreed = syncHash(value);
       }
     }
-    await tx.objectStore('sync').put({ key: item.key, rev: item.rev, hash: agreed });
+    await tx.objectStore('sync').put({ key: item.key, rev: item.rev, hash: agreed, base: item.value && syncBase(item.value) });
     await tx.done;
     return local !== null || item.value !== null;
+  }
+
+  /** Joins two versions that grew from the same one, keeping what each side changed by itself. */
+  private async join(tx: Tx, local: WordRecords, incoming: WordRecords, base: SyncBase): Promise<void> {
+    const plan = planJoin(base, local, incoming);
+    const encounters = tx.objectStore('encounters');
+    // A word without any record cannot be shown, so opposite deletions keep what is left.
+    const added = incoming.encounters.filter((enc) => !plan.dropped.includes(enc.id));
+    const left = new Set([...local.encounters.map((enc) => enc.id).filter((id) => !plan.gone.includes(id)), ...added.map((enc) => enc.id)]);
+    if (left.size) for (const id of plan.gone) await encounters.delete(id);
+    await this.merge(tx, { ...incoming, words: [incoming.word], encounters: left.size ? added : incoming.encounters });
+    const word = await tx.objectStore('words').get(local.word.id);
+    if (word) await tx.objectStore('words').put({ ...word, ...plan.word });
+    const senses = await tx.objectStore('senses').index('byWord').getAll(local.word.id);
+    for (const { encounter: theirs, senseKey } of plan.choices) {
+      const mine = await encounters.get(theirs.id);
+      if (!mine) continue;
+      await encounters.put({
+        ...mine, senseId: senses.find((s) => s.senseKey === senseKey)?.id ?? null, senseStatus: theirs.senseStatus,
+        surfaceTranslation: theirs.surfaceTranslation, contextNote: theirs.contextNote,
+      });
+    }
+    for (const s of senses) await this.dropUnusedSense(tx, s.id);
   }
 
   private async erase(tx: Tx, { word, senses, encounters, reviews }: WordRecords): Promise<void> {

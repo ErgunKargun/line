@@ -131,6 +131,7 @@ export class Satir {
               active: () => (globalThis as any).__satir?.active === true && Boolean((globalThis as any).__satir.docKey),
               stats: () => (globalThis as any).__satir?.stats() ?? null,
               metrics: () => (globalThis as any).__satir?.metrics ?? [],
+              stillReading: () => chrome.runtime.sendMessage({ type: 'still-reading' }),
               clearMetrics: () => { (globalThis as any).__satir.metrics.length = 0; },
               card: () => {
                 const host = document.querySelector('satir-card') as HTMLElement | null;
@@ -235,11 +236,12 @@ export class Satir {
 export const stats = () => null as any;
 export const metrics = () => null as any;
 export const clearMetrics = () => null as any;
+export const stillReading = () => null as any;
 export const card = () => null as any;
 export const scrollCard = () => null as any;
 export const add = () => null as any;
 export const focusIn = () => null as any;
-const names = new Map<unknown, string>([[stats, 'stats'], [metrics, 'metrics'], [clearMetrics, 'clearMetrics'], [card, 'card'], [scrollCard, 'scrollCard'], [add, 'add'], [focusIn, 'focusIn']]);
+const names = new Map<unknown, string>([[stats, 'stats'], [metrics, 'metrics'], [clearMetrics, 'clearMetrics'], [card, 'card'], [stillReading, 'stillReading'], [scrollCard, 'scrollCard'], [add, 'add'], [focusIn, 'focusIn']]);
 const probeName = (f: unknown) => names.get(f) ?? 'active';
 
 /** Screen position of the nth occurrence of a word inside an element. */

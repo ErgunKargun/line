@@ -1,4 +1,4 @@
-import { doubleClick, expect, test } from './fixtures';
+import { doubleClick, expect, stillReading, test } from './fixtures';
 
 test('stays silent until sign-in, then syncs in both directions', async ({ satir, openrouter: { account } }) => {
   const page = await satir.open('/');
@@ -30,6 +30,19 @@ test('stays silent until sign-in, then syncs in both directions', async ({ satir
   await expect(row).toContainText('Başka cihazda kaydedildi');
   await row.getByRole('button', { name: /harvest/ }).last().click();
   await expect(row.getByRole('link', { name: 'Yazıyı aç' })).toHaveCount(0);
+
+  // News arrive while the same article stays open, but not at every signal.
+  const pulls = () => account.requests.filter((r) => r.method === 'GET' && r.path === '/sync').length;
+  await page.waitForTimeout(300);
+  const count = pulls();
+  await satir.inReader(page, stillReading);
+  expect(pulls()).toBe(count);
+  await (await satir.worker()).evaluate(async () => {
+    const { account: stored } = (await chrome.storage.local.get('account')) as any;
+    await chrome.storage.local.set({ account: { ...stored, triedAt: Date.now() - 5 * 60_000 } });
+  });
+  await satir.inReader(page, stillReading);
+  await expect.poll(pulls).toBe(count + 1);
 
   // An edit travels by itself.
   const before = account.rev;

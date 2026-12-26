@@ -27,7 +27,7 @@ Hepsi Linux'ta, Chromium 159 ve Node 22 ile çalıştı.
 | Paket | Sonuç |
 |---|---|
 | Kod kuralları (`npm run lint`) ve tip denetimi | Temiz |
-| Birim (`npm test`) | 168 / 168 |
+| Birim (`npm test`) | 171 / 171 |
 | Tarayıcı: ilk akış, kabul senaryoları | 21 / 21 |
 | Tarayıcı: genel metin, tekrar ve özet | 7 / 7 |
 | Tarayıcı: izin ve gerçek yan panel | 2 / 2 |
@@ -70,7 +70,7 @@ Hepsi Linux'ta, Chromium 159 ve Node 22 ile çalıştı.
 - Yerel özet ayrı ve kapalı bir seçenektir: yazının dilinde, kaynağa bağlanmadan, saklanmadan. OpenRouter'a kendiliğinden geçmez.
 - Anahtar yalnızca oturumluk saklanır.
 - İnceleme döngüsü (`review-gate.yml`): Codex inceler, `agent-workflow` birleştirir. Tanımadığı yanıtta birleştirmez, bekler.
-- Eşitleme, her kelimenin son eşitlenen halinin özetini tutup farkı bulur; yazma yollarının hiçbiri eşitlemeyi bilmek zorunda değildir.
+- Eşitleme, her kelimenin son eşitlenen halinin özetini, notunu ve anlam seçimlerini tutar; farkı ve hangi yanın neyi değiştirdiğini bundan bulur; yazma yollarının hiçbiri eşitlemeyi bilmek zorunda değildir.
 - Cümle ve adreslerin eşitlenmesi ayrı ve kapalı bir seçenektir; her cihazda ayrı seçilir.
 - `identity` izni kurulumda değil, giriş düğmesine basınca istenir.
 - Yarım kalan ücretli istek kendiliğinden tekrarlanmaz; kart "belirsiz" der, kullanıcı yeniden ister.
