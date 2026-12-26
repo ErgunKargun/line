@@ -111,7 +111,7 @@ Alttaki üç beyanı (veri satmama, amaç dışı kullanmama, kredi için kullan
 
 Her birleştirme GitHub'da yeni bir sürüm çıkarır; mağazaya göndermek ayrı ve elle yapılan bir adımdır.
 
-1. Son sürümdeki `satir-chrome.zip` dosyasını indir.
+1. GitHub'da Actions sayfasındaki son `master` çalışmasının bitmesini bekle. Son sürümün, göndermek istediğin commit'i gösterdiğini kontrol et ve `satir-chrome.zip` dosyasını indir.
 2. Panelde aynı öğeye yükle. Kullanıcılara güncelleme kendiliğinden gider.
 
 Görselleri yeniden üretmek için: `STORE=store/images npx playwright test store`

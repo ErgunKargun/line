@@ -10,7 +10,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  # A release must not be cut off halfway.
+  # A release must not be cut off halfway. Merges that pile up meanwhile ship together in the newest one.
   cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
 jobs:
@@ -34,13 +34,13 @@ jobs:
       # Timings on shared runners say nothing; performance.spec.ts runs locally with `npm run check`.
       - run: npx playwright test acceptance first-flow learning permissions --trace off
 
-  release:
+  package:
     needs: check
     if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions:
-      contents: write
+    outputs:
+      version: ${{ steps.version.outputs.value }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -49,8 +49,11 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      # Assigned first: a failure inside echo "$(...)" would pass unnoticed.
       - id: version
-        run: echo "value=$(node scripts/next-version.ts)" >> "$GITHUB_OUTPUT"
+        run: |
+          version=$(node scripts/next-version.ts)
+          echo "value=$version" >> "$GITHUB_OUTPUT"
       - if: steps.version.outputs.value != ''
         env:
           VERSION: ${{ steps.version.outputs.value }}
@@ -58,11 +61,28 @@ jobs:
           npm ci
           npm version "$VERSION" --no-git-tag-version --allow-same-version
           npm run zip
-          cp ".output/satir-$VERSION-chrome.zip" .output/satir-chrome.zip
-      # The token is kept away from the step that runs package code.
+          mv ".output/satir-$VERSION-chrome.zip" satir-chrome.zip
       - if: steps.version.outputs.value != ''
-        env:
-          VERSION: ${{ steps.version.outputs.value }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: package
+          path: satir-chrome.zip
+          if-no-files-found: error
+
+  # Holds the only write token, so no package code runs here.
+  publish:
+    needs: package
+    if: needs.package.outputs.version != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: package
+      - env:
+          VERSION: ${{ needs.package.outputs.version }}
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "v$VERSION" .output/satir-chrome.zip --target "$GITHUB_SHA" --title "Satır $VERSION" --generate-notes
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "v$VERSION" satir-chrome.zip --target "$GITHUB_SHA" --title "Satır $VERSION" --generate-notes
