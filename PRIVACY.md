@@ -12,7 +12,7 @@ Satır, internette okurken kelime öğrenmeye yarayan bir Chrome eklentisidir. G
 - Ayarların, istek sayıların ve OpenRouter ile hazırlanan özetler
 - OpenRouter API anahtarın; yalnızca tarayıcı oturumu boyunca
 
-- Giriş yaptıysan e-posta adresin, üyelik bitiş tarihin ve oturum bilgin
+- Giriş yaptıysan e-posta adresin, sunucunun hesabına verdiği rastgele numara, üyelik bitiş tarihin ve oturum bilgin
 
 Bunlar eklentinin kendi alanında durur; giriş yapmadıkça eşitlenmez. Kelimeleri tek tek silebilirsin; eklentiyi kaldırınca bu cihazdakiler silinir.
 
@@ -61,7 +61,7 @@ Effective: 25 December 2026
 
 Satır is a Chrome extension for learning words while reading online. If you do not sign in, the developer receives none of your data. If you turn on the optional account and sync, the data described below is kept on the developer's server. Data is never sold.
 
-**Stored on your device:** saved words, meanings, notes and review dates; the sentence around a word (can be turned off); the address and title of the page where you saved it; settings, request counts and summaries made with OpenRouter; your OpenRouter API key, for the browser session only; if you sign in, your email address, plan end date and session. Nothing is synced unless you sign in. You can delete words one by one, and removing the extension deletes everything on this device.
+**Stored on your device:** saved words, meanings, notes and review dates; the sentence around a word (can be turned off); the address and title of the page where you saved it; settings, request counts and summaries made with OpenRouter; your OpenRouter API key, for the browser session only; if you sign in, your email address, a random account number given by the server, plan end date and session. Nothing is synced unless you sign in. You can delete words one by one, and removing the extension deletes everything on this device.
 
 **Pages it reads:** only the tab where you click the Satır icon, or sites you allow with "Always on for this site". It does not read password or form fields, and it does not run on known mail, payment and account sites.
 
