@@ -31,7 +31,7 @@ export function LocalSummary({ blocks, declaredLang, settings, t }: Pick<ViewPro
   if (!ready) return <p role="status">{t('loading')}</p>;
   const { lang, status } = ready;
   const name = languageName(lang, settings.uiLang);
-  if (status === 'no_device') return <p className="warn">{t('local_no_device')}</p>;
+  if (status === 'no_device') return <p className="warn">{t('local_no_device')} {t('local_requirements')}</p>;
   if (status === 'no_language') return <p className="warn">{t('local_no_language', { lang: name })}</p>;
 
   const start = async () => {
