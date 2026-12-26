@@ -15,6 +15,7 @@ Yeni oturum buradan başlar. Son güncelleme: 25 Aralık 2026.
 | 0.2.0: her tür metin için genel sözlük | Tamam |
 | Kod kuralları (ESLint), katman sınırları, CI, bağımsız inceleme prompt'u | Tamam; inceleme henüz yapılmadı |
 | `master`'a her birleştirmede otomatik sürüm (GitHub Releases) | Yazıldı; ilk birleştirmede çalışacak |
+| Lisans: kod AGPL-3.0, sözlük CC BY-SA 4.0 | Tamam |
 | Mağaza metinleri, görseller, gizlilik politikası | Hazır, gönderilmedi |
 
 ## Son test sonuçları (sürüm 0.2.0)

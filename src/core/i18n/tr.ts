@@ -240,6 +240,8 @@ export const tr = {
   about_sources: 'Sözlük verisi: Vikisözlük / Wiktionary katkıcıları (CC BY-SA 4.0) ve WordNet 3.1, © Princeton University. Lisanslar:',
   about_license_dictionary: 'sözlük',
   about_license_wordnet: 'WordNet',
+  about_code: 'Satır özgür yazılımdır. © 2026 Ergun Kargun. Lisans:',
+  about_source: 'kaynak kodu',
   shortcuts: 'Klavye kısayolları: chrome://extensions/shortcuts',
   settings_saved: 'Kaydedildi',
   // menus

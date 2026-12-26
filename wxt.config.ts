@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { defineConfig } from 'wxt';
 
 export default defineConfig({
@@ -5,6 +6,12 @@ export default defineConfig({
   manifestVersion: 3,
   imports: false,
   vite: () => ({ build: { target: 'chrome138', sourcemap: false } }),
+  hooks: {
+    // The license travels with every copy of the extension.
+    'build:publicAssets': (_, files) => {
+      files.push({ absoluteSrc: resolve('LICENSE'), relativeDest: 'LICENSE.txt' });
+    },
+  },
   zip: { artifactTemplate: 'satir-{{version}}-{{browser}}.zip' },
   manifest: {
     name: '__MSG_extName__',

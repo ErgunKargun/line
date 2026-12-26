@@ -47,6 +47,9 @@ export function Options() {
           {t('about_sources')} <a href={chrome.runtime.getURL('dictionary/LICENSE.txt')} target="_blank" rel="noreferrer">{t('about_license_dictionary')}</a>,{' '}
           <a href={chrome.runtime.getURL('wordnet/LICENSE.txt')} target="_blank" rel="noreferrer">{t('about_license_wordnet')}</a>
         </p>
+        <p className="hint">
+          {t('about_code')} <a href={chrome.runtime.getURL('LICENSE.txt')} target="_blank" rel="noreferrer">AGPL-3.0</a> · <a href="https://github.com/ErgunKargun/line" target="_blank" rel="noreferrer">{t('about_source')}</a>
+        </p>
         <p className="hint">{t('shortcuts')}</p>
       </section>
       <div role="status">{saved && <span className="saved">{t('settings_saved')}</span>}</div>
