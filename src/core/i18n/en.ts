@@ -237,6 +237,8 @@ export const en: Record<MessageKey, string> = {
   about_sources: 'Dictionary data: Wiktionary contributors (CC BY-SA 4.0) and WordNet 3.1, © Princeton University. Licenses:',
   about_license_dictionary: 'dictionary',
   about_license_wordnet: 'WordNet',
+  about_code: 'Satır is free software. © 2026 Ergun Kargun. License:',
+  about_source: 'source code',
   shortcuts: 'Keyboard shortcuts: chrome://extensions/shortcuts',
   settings_saved: 'Saved',
   menu_add: 'Add “%s” to Satır',

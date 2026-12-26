@@ -148,3 +148,9 @@ Otomasyon Chrome'un kendi izin pencerelerine basamaz. Kurulumdan sonra bir kez d
 - PDF görüntüleyici, Chrome Web Mağazası, `chrome://` sayfaları ve gömülü çerçeveler (iframe) desteklenmez.
 - Sayfadaki cümle değiştiyse Satır yer tahmin etmez; kelime defterde kalır, sayfada işaretlenmez.
 - Eşitleme yoktur. Başka cihaza JSON yedeğiyle geçilir.
+
+## Lisans
+
+© 2026 Ergun Kargun. Kod [GNU AGPL 3.0](LICENSE) lisanslıdır (`AGPL-3.0-only`): kullanabilir, değiştirebilir ve dağıtabilirsin; değiştirdiğin sürümü dağıtır veya ağ üzerinden sunarsan kaynak kodunu da aynı lisansla açman gerekir. Garanti verilmez.
+
+Sözlük verisi bu lisansın dışındadır: `dictionary/` CC BY-SA 4.0, `wordnet/` Princeton WordNet lisansıyla gelir.

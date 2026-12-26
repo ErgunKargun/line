@@ -15,6 +15,7 @@ Yeni oturum buradan başlar. Son güncelleme: 25 Aralık 2026.
 | 0.2.0: her tür metin için genel sözlük | Tamam |
 | Kod kuralları (ESLint), katman sınırları, CI, bağımsız inceleme prompt'u | Tamam; inceleme henüz yapılmadı |
 | `master`'a her birleştirmede otomatik sürüm (GitHub Releases) | Yazıldı; ilk birleştirmede çalışacak |
+| Lisans: kod AGPL-3.0, sözlük CC BY-SA 4.0 | Tamam |
 | Mağaza metinleri, görseller, gizlilik politikası | Hazır, gönderilmedi |
 
 ## Son test sonuçları (sürüm 0.3.0)
@@ -63,6 +64,7 @@ Hepsi Linux'ta, Chromium 159 ve Node 22 ile çalıştı.
 - Teknik anlam yalnızca cümlede kanıt varsa öne geçer.
 - Yerel özet ayrı ve kapalı bir seçenektir: yazının dilinde, kaynağa bağlanmadan, saklanmadan. OpenRouter'a kendiliğinden geçmez.
 - Anahtar yalnızca oturumluk saklanır.
+- İnceleme döngüsü (`review-gate.yml`): Codex inceler, `agent-workflow` birleştirir. Gerçek bir Codex yanıtıyla henüz sınanmadı; tanımadığı yanıtta birleştirmez, bekler.
 - Yarım kalan ücretli istek kendiliğinden tekrarlanmaz; kart "belirsiz" der, kullanıcı yeniden ister.
 
 ## Kod haritası
