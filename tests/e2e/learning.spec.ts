@@ -124,3 +124,34 @@ test('summary: cancel, thin page, selection and missing setup', async ({ satir, 
   await panel.getByRole('button', { name: 'Yalnızca seçtiğim bölümü özetle' }).click();
   await expect(panel.locator('.summary pre')).toHaveText('We measured jitter again.');
 });
+
+test('local summary: off by default, then runs on this computer without any request', async ({ satir, openrouter }) => {
+  // The model cannot be downloaded here, so a stand-in replaces the browser's API.
+  await satir.context.addInitScript(() => {
+    (globalThis as any).Summarizer = {
+      availability: async (o: any) => (o.outputLanguage === 'en' ? 'downloadable' : 'unavailable'),
+      create: async () => ({ inputQuota: Infinity, measureInputUsage: async () => 1, summarize: async (text: string) => `* <b>Local</b> point\n* ${text.length > 200}`, destroy() {} }),
+    };
+  });
+  const { page, panel } = await summaryTab(satir, '/article.html');
+  const summary = panel.locator('.summary');
+  await panel.getByRole('button', { name: 'Yazının tamamını özetle' }).click();
+  await expect(panel.getByRole('button', { name: 'Gönder ve özetle' })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Bu bilgisayarda özetle' })).toHaveCount(0);
+
+  await satir.setSettings({ localSummary: true });
+  await expect(panel.getByRole('button', { name: 'Gönder ve özetle' })).toHaveCount(0);
+  await expect(summary).toContainText('Metin bilgisayarından çıkmaz');
+  await expect(summary).toContainText('Chrome önce modeli indirir');
+  await panel.getByRole('button', { name: 'Bu bilgisayarda özetle' }).click();
+  await expect(summary.locator('li')).toHaveText(['<b>Local</b> point', 'true']);
+  expect(openrouter.requests).toHaveLength(0);
+
+  await panel.getByRole('button', { name: 'Geri' }).click();
+  await page.evaluate(() => {
+    document.querySelector('article')!.innerHTML = `<h1>Fırtına</h1>${'<p>Bu yazı Türkçe yazılmış uzun bir paragraftır ve çiftçilerin fırtınadan sonra ne yaptığını anlatır.</p>'.repeat(12)}`;
+  });
+  await panel.getByRole('button', { name: 'Yazının tamamını özetle' }).click();
+  await expect(summary).toContainText('Türkçe');
+  await expect(panel.getByRole('button', { name: 'Bu bilgisayarda özetle' })).toHaveCount(0);
+});

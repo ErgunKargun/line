@@ -18,16 +18,16 @@ Yeni oturum buradan başlar. Son güncelleme: 25 Aralık 2026.
 | Lisans: kod AGPL-3.0, sözlük CC BY-SA 4.0 | Tamam |
 | Mağaza metinleri, görseller, gizlilik politikası | Hazır, gönderilmedi |
 
-## Son test sonuçları (sürüm 0.2.0)
+## Son test sonuçları (sürüm 0.3.0)
 
 Hepsi Linux'ta, Chromium 159 ve Node 22 ile çalıştı.
 
 | Paket | Sonuç |
 |---|---|
 | Kod kuralları (`npm run lint`) ve tip denetimi | Temiz |
-| Birim (`npm test`) | 137 / 137 |
+| Birim (`npm test`) | 152 / 152 |
 | Tarayıcı: ilk akış, kabul senaryoları | 21 / 21 |
-| Tarayıcı: genel metin, tekrar ve özet | 6 / 6 |
+| Tarayıcı: genel metin, tekrar ve özet | 7 / 7 |
 | Tarayıcı: izin ve gerçek yan panel | 2 / 2 |
 | Tarayıcı: performans | 1 / 1 |
 | Ekran görüntüleri (açık/koyu, 320 ve 440 px) | Yatay taşma yok |
@@ -53,6 +53,7 @@ Hepsi Linux'ta, Chromium 159 ve Node 22 ile çalıştı.
 - Chrome'un site izni penceresi ve iznin gerçek tarayıcıda kaldırılması
 - Klavye kısayollarının ve sağ tık menüsünün Chrome tarafından tetiklenmesi (komutların kendisi sınandı)
 - Dil paketi indirme, gerçek Chrome çevirisi ve dil algılama modeli
+- Chrome'un yerel özet modeli: indirme, desteklenen diller ve özet kalitesi (testler sahte API kullanır)
 - Gerçek OpenRouter çağrısı, çeviri ve özet kalitesi, gerçek ücret
 - Windows ve macOS
 
@@ -61,7 +62,7 @@ Hepsi Linux'ta, Chromium 159 ve Node 22 ile çalıştı.
 - WordNet 3.1 `wordnet-db` paketinden alınır.
 - Genel sözlük `@langle/en-tr` paketinin sabitlenmiş sürümünden derlenir (yalnızca veri, CC BY-SA 4.0). FreeDict elendi: veri kalitesi düşük ve GPL.
 - Teknik anlam yalnızca cümlede kanıt varsa öne geçer.
-- Yerel özet zinciri eklenmedi; gerekçe README'de.
+- Yerel özet ayrı ve kapalı bir seçenektir: yazının dilinde, kaynağa bağlanmadan, saklanmadan. OpenRouter'a kendiliğinden geçmez.
 - Anahtar yalnızca oturumluk saklanır.
 - İnceleme döngüsü (`review-gate.yml`): Codex inceler, `agent-workflow` birleştirir. Gerçek bir Codex yanıtıyla henüz sınanmadı; tanımadığı yanıtta birleştirmez, bekler.
 - Yarım kalan ücretli istek kendiliğinden tekrarlanmaz; kart "belirsiz" der, kullanıcı yeniden ister.

@@ -66,6 +66,7 @@ Kısayollar `chrome://extensions/shortcuts` sayfasından değişir. Seçime sağ
 | **Teknik sözlük** | Yazılım terimleri için küçük bir ek. Yalnızca cümle teknikse veya terimi daha önce kaydettiysen öne geçer. | Yok |
 | **WordNet 3.1** | 147.145 İngilizce kelimenin İngilizce tanımı | Yok |
 | **Chrome çevirisi** | Sözlükte olmayanlar için cihaz üzerinde çeviri. Dil paketi Ayarlar'dan bir kez indirilir; panel veya ayarlar sayfası açıkken çalışır. | Yalnızca paket indirme |
+| **Chrome yerel özeti** | İsteğe bağlı. Yazının özeti, yazının dilinde. | Yok (model ilk kullanımda iner) |
 | **OpenRouter** | İsteğe bağlı. Cümleye göre çeviri, tanım ve özet. Kendi anahtarın ve ücretin. | Var |
 
 Paketteki sözlük, kelimenin çevresindeki sözcüklere bakarak anlamları sıralar ama doğru anlamı garanti etmez. Birden çok anlam varsa kart bunu söyler ve diğerlerini seçmene izin verir.
@@ -92,9 +93,9 @@ Karta bakmak yanıt sayılmaz.
 
 **Özet** sekmesi yazının tamamını baştan sona özetler: bir ana fikir ve 3–5 önemli nokta, iki dilde. Kaydettiğin kelimelerle veya onların geçtiği paragrafla sınırlı değildir. Uzun yazıyı bölümlere ayırır, sonra tek özette birleştirir. İstersen yalnızca seçtiğin bölümü de özetletebilirsin.
 
-OpenRouter ister ve yalnızca düğmeye basınca çalışır. Önce gönderilecek metni, istek sayısını, modeli ve tahmini tüketimi gösterir. Her madde kaynak paragrafa bağlıdır; yazıda olmayan bir paragrafa atıf yapan yanıt reddedilir. Sayı veya olumsuzluk iki dilde uyuşmazsa madde işaretlenir. Bu denetim basit bir ön kontroldür, çevirinin doğru olduğunu kanıtlamaz. Aynı yazı, dil çifti ve model için ikinci kez istek gitmez.
+İki dilde özet OpenRouter ister ve yalnızca düğmeye basınca çalışır. Önce gönderilecek metni, istek sayısını, modeli ve tahmini tüketimi gösterir. Her madde kaynak paragrafa bağlıdır; yazıda olmayan bir paragrafa atıf yapan yanıt reddedilir. Sayı veya olumsuzluk iki dilde uyuşmazsa madde işaretlenir. Bu denetim basit bir ön kontroldür, çevirinin doğru olduğunu kanıtlamaz. Aynı yazı, dil çifti ve model için ikinci kez istek gitmez.
 
-**Yerel özet neden yok?** Chrome'un yerel özetleyicisi paragraf kimliği döndürmüyor; maddeyi kaynağa bağlayamayız. Üzerine yerel çeviri eklemek sayı ve olumsuzluk hatalarını da biriktirir. Yerel genel model ise Türkçe çıktıyı desteklemiyor. Bu yüzden yerel zincir eklenmedi.
+**Bu bilgisayarda özet.** Ayarlardan açarsan Chrome'un kendi modeli yazıyı bilgisayarında özetler. Anahtar ve ücret istemez, metin dışarı çıkmaz, özet kaydedilmez. Kapalı gelir. Özet yazının dilinde olur; hangi dillerin çalıştığını Chrome belirler, Türkçe yoktur. Maddeler kaynak paragrafa bağlanmaz ve doğruluk denetiminden geçmez; Chrome bu bilgiyi vermiyor. Model ilk kullanımda iner ve güçlü bir bilgisayar ister. Uygun değilse Satır bunu söyler, OpenRouter'a kendiliğinden geçmez.
 
 ## İzinler
 
@@ -117,9 +118,9 @@ Parola ve form alanları, düzenleyiciler, kod blokları, gizli öğeler ile pos
 | Kelime, anlam, not, tekrar tarihi | Bu cihaz | Hayır. Yalnızca sen dışa aktarırsan |
 | Kaynak cümle ve çevresi | Bu cihaz; ayardan kapatılabilir | OpenRouter açıksa ve cümle gönderimi açıksa seçimin geçtiği kısaltılmış tek cümle |
 | Sayfa adresi ve başlığı | Bu cihaz | Hayır |
-| Makale metni | Kalıcı tutulmaz | Yalnızca özet için, önizleyip onayladığında |
+| Makale metni | Kalıcı tutulmaz | Yalnızca OpenRouter özeti için, önizleyip onayladığında |
 | API anahtarı | Oturum belleği | Yalnızca `openrouter.ai`; yedeğe ve CSV'ye girmez |
-| Özetler | Bu cihazda önbellek | Hayır |
+| Özetler | OpenRouter özeti bu cihazda önbellekte; yerel özet saklanmaz | Hayır |
 
 OpenRouter istekleri varsayılan olarak veri toplamayan sağlayıcılarla sınırlanır. Yerel moddan kendiliğinden harici servise geçilmez.
 

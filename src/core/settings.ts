@@ -28,6 +28,8 @@ export const settingsSchema = z.object({
   theme: z.enum(['system', 'light', 'dark']).default('system'),
   blocklist: z.array(z.string().max(253)).max(1000).default([]),
   siteDirections: z.record(z.string(), z.object({ sourceLang: lang, targetLang: lang })).default({}),
+  /** Chrome's on-device summary; off until the user turns it on. */
+  localSummary: z.boolean().default(false),
   online: z
     .object({
       enabled: z.boolean().default(false),

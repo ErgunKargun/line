@@ -8,11 +8,12 @@ import { estimateCost } from '../providers/openrouter';
 import { send } from '../send';
 import { usePanelEvents } from '../ui/hooks';
 import type { ViewProps } from './ArticleView';
+import { LocalSummary } from './LocalSummary';
 
 type Scope = 'article' | 'selection';
 type State =
   | { step: 'idle'; message: string | null; offerSelection: boolean }
-  | { step: 'confirm'; scope: Scope; blocks: Block[]; message: string | null }
+  | { step: 'confirm'; scope: Scope; blocks: Block[]; lang: string | null; message: string | null }
   | { step: 'running'; done: number; total: number }
   | { step: 'done'; reply: SummaryReply; scope: Scope; words: number };
 
@@ -36,9 +37,9 @@ export function SummaryView(props: ViewProps) {
     if (!found) return setState({ step: 'idle', message: t('action_failed'), offerSelection: false });
     if (scope === 'selection' && !found.blocks.length) return setState({ step: 'idle', message: t('summary_no_selection'), offerSelection: true });
     if (scope === 'article' && found.quality !== 'ok') return setState({ step: 'idle', message: t(found.quality === 'gated' ? 'summary_gated' : 'summary_thin'), offerSelection: true });
-    setState({ step: 'confirm', scope, blocks: found.blocks, message: null });
+    setState({ step: 'confirm', scope, blocks: found.blocks, lang: found.lang, message: null });
   };
-  const run = async (scope: Scope, blocks: Block[]) => {
+  const run = async (scope: Scope, blocks: Block[], lang: string | null) => {
     const plan = planSummary(blocks);
     setState({ step: 'running', done: 0, total: plan.requests });
     try {
@@ -46,7 +47,7 @@ export function SummaryView(props: ViewProps) {
     } catch (error) {
       const code = error instanceof Error ? error.message : '';
       if (code === 'changed') setState({ step: 'idle', message: t('summary_changed'), offerSelection: false });
-      else setState({ step: 'confirm', scope, blocks, message: errorText(code, t) });
+      else setState({ step: 'confirm', scope, blocks, lang, message: errorText(code, t) });
     }
   };
 
@@ -59,12 +60,25 @@ export function SummaryView(props: ViewProps) {
     );
   }
   if (state.step === 'confirm') {
+    const heading = <h2>{t(state.scope === 'article' ? 'summary_prepare' : 'summary_prepare_selection')}</h2>;
+    const local = settings.localSummary && <LocalSummary blocks={state.blocks} declaredLang={state.lang} settings={settings} t={t} />;
+    if (local && !ready) {
+      return (
+        <section className="summary">
+          {heading}
+          <p>{t('local_scope', { blocks: state.blocks.length, words: wordCount(state.blocks) })}</p>
+          {local}
+          <button type="button" className="secondary" onClick={() => setState(IDLE)}>{t('back')}</button>
+        </section>
+      );
+    }
     const plan = planSummary(state.blocks);
     const cost = estimateCost(online.pricing[online.summaryModel], plan.promptTokens, plan.completionTokens);
     const tokens = (plan.promptTokens + plan.completionTokens).toLocaleString(settings.uiLang);
     return (
       <section className="summary">
-        <h2>{t(state.scope === 'article' ? 'summary_prepare' : 'summary_prepare_selection')}</h2>
+        {heading}
+        {local && <>{local}<h2>OpenRouter</h2></>}
         <p>{t(state.scope === 'article' ? 'summary_scope' : 'summary_scope_selection', { blocks: state.blocks.length, words: wordCount(state.blocks), requests: plan.requests })}</p>
         {ready ? (
           <p>{t('summary_scope_model', { model: online.summaryModel })}<br />
@@ -74,7 +88,7 @@ export function SummaryView(props: ViewProps) {
         <details><summary>{t('summary_show_text')}</summary><pre>{state.blocks.map((b) => b.text).join('\n\n')}</pre></details>
         {state.message && <p className="warn" role="alert">{state.message}</p>}
         <div className="actions">
-          <button type="button" className="primary" disabled={!ready} onClick={() => void run(state.scope, state.blocks)}>{t('summary_send')}</button>
+          <button type="button" className="primary" disabled={!ready} onClick={() => void run(state.scope, state.blocks, state.lang)}>{t('summary_send')}</button>
           <button type="button" onClick={() => setState(IDLE)}>{t('cancel')}</button>
         </div>
       </section>
@@ -123,7 +137,7 @@ export function SummaryView(props: ViewProps) {
         <button type="button" className={state.offerSelection ? 'secondary' : 'primary'} onClick={() => void prepare('article')}>{t('summary_prepare')}</button>
         <button type="button" className={state.offerSelection ? 'primary' : 'secondary'} onClick={() => void prepare('selection')}>{t('summary_prepare_selection')}</button>
       </div>
-      {!ready && hasKey !== null && <p className="hint">{t('summary_needs_online')} <button type="button" className="link" onClick={() => void chrome.runtime.openOptionsPage()}>{t('settings')}</button></p>}
+      {!ready && !settings.localSummary && hasKey !== null && <p className="hint">{t('summary_needs_online')} <button type="button" className="link" onClick={() => void chrome.runtime.openOptionsPage()}>{t('settings')}</button></p>}
       {state.message && <p className="warn" role="alert">{state.message}</p>}
     </section>
   );
