@@ -30,6 +30,7 @@ Paneldeki alanlara sırayla kopyala. Panel: https://chrome.google.com/webstore/d
 > • Yan panelde bu yazıdan kaydettiğin kelimeler ve bütün defterin
 > • "Hatırlıyor musun?": kelimeler kendi cümlesinde sorulur, tekrar tarihi buna göre belirlenir
 > • Yazının tamamının iki dilde özeti (isteğe bağlı, kendi OpenRouter anahtarınla)
+> • Chrome'un yerel modeliyle bilgisayarında özet (isteğe bağlı; uygun bilgisayar ister, Türkçe yazıları desteklemez)
 > • JSON yedeği ve CSV dışa aktarma
 >
 > Hesap açmazsın. Defterin yalnızca senin cihazında durur. Satır sadece simgesine bastığın sekmede veya izin verdiğin sitelerde çalışır.
@@ -50,6 +51,7 @@ Paneldeki alanlara sırayla kopyala. Panel: https://chrome.google.com/webstore/d
 > • Side panel with the words from this article and your whole notebook
 > • Reviews words in their original sentence and sets the next date from your answer
 > • Summary of the whole article in two languages (optional, with your own OpenRouter key)
+> • Summary on your own computer with Chrome's local model (optional; needs a suitable computer, no Turkish articles)
 > • JSON backup and CSV export
 >
 > No account. Your notebook stays on your device. Satır runs only in the tab where you click its icon, or on sites you allow.

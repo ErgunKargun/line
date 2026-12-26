@@ -270,6 +270,23 @@ export const tr = {
   review_done_body: '{n} kelimeden {good} tanesini bildin.',
   review_policy: 'Bildiğin kelime 1, 3, 7, 16, 35, 90 gün arayla sorulur. Zorlandığında basamak aynı kalır ve süre yarıya iner. Bilemediğinde 10 dakika sonra baştan başlar.',
   back: 'Geri',
+  // local summary
+  section_local_summary: 'Bu bilgisayarda özet (isteğe bağlı)',
+  local_summary_help: 'Chrome’un kendi yapay zekâ modeli yazıyı bilgisayarında özetler. Ücretsizdir, anahtar istemez ve metin dışarı çıkmaz. Özet yazının dilinde olur. Türkçe desteklenmez.',
+  local_summary_enable: 'Yazıları bu bilgisayarda özetle',
+  local_ready: 'Model bu bilgisayarda hazır.',
+  local_download_first: 'İlk kullanımda Chrome önce modeli indirir; birkaç GB olabilir.',
+  local_no_device: 'Chrome bu bilgisayarda yerel özeti desteklemiyor. Güncel bir masaüstü Chrome, 22 GB boş disk ve 4 GB’tan fazla ekran belleği veya 16 GB RAM ile 4 çekirdekli işlemci gerekir.',
+  local_no_language: 'Chrome’un yerel özeti bu yazının dilini desteklemiyor: {lang}.',
+  local_scope: '{blocks} paragraf ve başlık, {words} kelime.',
+  local_private: 'Metin bilgisayarından çıkmaz. Özetin dili: {lang}.',
+  local_start: 'Bu bilgisayarda özetle',
+  local_stop: 'Durdur',
+  local_running: 'Bu bilgisayarda özetleniyor…',
+  local_downloading: 'Chrome modeli indiriyor… %{percent}',
+  local_failed: 'Yerel özet hazırlanamadı. Yeniden dene veya daha kısa bir bölüm seç.',
+  local_result: 'Chrome’un yerel modeli hazırladı; kaydedilmedi. Maddeler yazıdaki yerlerine bağlı değildir, önemli bilgileri yazıdan doğrula.',
+
   // summary
   summary_intro: 'Yazıyı baştan sona okur; ana fikrini ve en önemli 3–5 noktasını iki dilde çıkarır. Kelime seçmen gerekmez.',
   summary_prepare: 'Yazının tamamını özetle',

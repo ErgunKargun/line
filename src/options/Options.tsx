@@ -7,6 +7,7 @@ import { languageName, LANGUAGES } from '../core/languages';
 import type { Settings } from '../core/settings';
 import { parseHostRule } from '../core/url';
 import { downloadTranslator, translatorAvailability } from '../providers/chrome-ai';
+import { localSummaryStatus, type LocalSummaryStatus } from '../providers/chrome-summary';
 import type { ModelInfo } from '../providers/openrouter';
 import { send } from '../send';
 import { openShared, usePanelEvents, useSettings } from '../ui/hooks';
@@ -37,6 +38,7 @@ export function Options() {
       <Reading {...props} />
       <Card {...props} />
       <Privacy {...props} />
+      <LocalSummary {...props} />
       <Online {...props} />
       <Data {...props} />
       <section>
@@ -321,6 +323,19 @@ function Privacy({ settings, t, update }: SectionProps) {
 // ---- OpenRouter ------------------------------------------------------------------
 
 type UsageSummary = { monthUsd: number; monthRequests: number; monthTokens: number; unknownCost: number };
+
+function LocalSummary({ settings, t, update }: SectionProps) {
+  const [status, setStatus] = useState<LocalSummaryStatus | null>(null);
+  useEffect(() => void localSummaryStatus('en').then(setStatus), []);
+  return (
+    <section>
+      <h2>{t('section_local_summary')}</h2>
+      <p>{t('local_summary_help')}</p>
+      <Check label={t('local_summary_enable')} checked={settings.localSummary} onChange={(localSummary) => void update({ localSummary })} />
+      {status && <p className={status === 'no_device' ? 'warn' : 'hint'}>{t(status === 'no_device' ? 'local_no_device' : status === 'available' ? 'local_ready' : 'local_download_first')}</p>}
+    </section>
+  );
+}
 
 function Online({ settings, t, update }: SectionProps) {
   const { online } = settings;
