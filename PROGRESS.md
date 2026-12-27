@@ -1,8 +1,8 @@
 # İlerleme
 
-Yeni oturum buradan başlar. Son güncelleme: 26 Aralık 2026.
+Yeni oturum buradan başlar. Son güncelleme: 28 Aralık 2026.
 
-**İlk eksik adım:** `line-server` yayına alınınca `src/core/server.ts` içindeki geçici adresi (`line-server.invalid`) gerçek adresle değiştirmek. Bu yapılmadan 0.4.0 birleştirilmemeli. Sonraki: mağaza başvurusu (`store/BASVURU.md`). Ondan önce README'deki "Elle doğrulanacaklar" listesi gerçek Chrome'da denenmeli. Kodda bilinen eksik P0 veya P1 maddesi yok.
+**İlk eksik adım:** `line-server` yayında ve adresi `src/core/server.ts` içinde, ama Google ile giriş henüz kurulmadı. Kurulup gerçek hesapla iki cihazda denenmeden 0.4.0 birleştirilmemeli. Sonraki: mağaza başvurusu (`store/BASVURU.md`). Ondan önce README'deki "Elle doğrulanacaklar" listesi gerçek Chrome'da denenmeli. Kodda bilinen eksik P0 veya P1 maddesi yok.
 
 ## Durum
 
@@ -49,7 +49,7 @@ Hepsi Linux'ta, Chromium 159 ve Node 22 ile çalıştı.
 - **Gerçek yan panel:** testte araç çubuğu tıklandı, `activeTab` izni alındı ve Chrome'un açtığı gerçek panel sayfası bulundu. Panelin içeriği aynı sayfa ayrı sekmede açılarak sınandı.
 - **Test derlemesi:** testler paketin geçici bir kopyasına `127.0.0.1` ve `openrouter.ai` izni ekler; giriş testi için sunucu adresi ve `identity` de eklenir. İzin testi değişmemiş manifestle çalışır. Dağıtım paketinde bu izinler yoktur.
 - **OpenRouter:** yanıtlar yerel sahte sunucudandır.
-- **Eşitleme:** birim ve tarayıcı testleri sahte sunucu kullanır. Aynı iki cihaz akışı bir kez `line-server` kodunun kendisine karşı da çalıştırıldı (230 kelime, eşzamanlı düzenleme, silme).
+- **Eşitleme:** birim ve tarayıcı testleri sahte sunucu kullanır. Sunucunun gerçek adresi testte bu bilgisayara yönlendirilir; istek dışarı çıkmaz. Aynı iki cihaz akışı bir kez `line-server` kodunun kendisine karşı da çalıştırıldı (230 kelime, eşzamanlı düzenleme, silme).
 - **Site izninin geri alınması:** sahte Chrome API'siyle birim testinde sınandı.
 
 ## Bu ortamda doğrulanamayanlar

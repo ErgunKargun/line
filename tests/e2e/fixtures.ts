@@ -5,8 +5,11 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test as base, chromium, expect, type BrowserContext, type Page, type Worker } from '@playwright/test';
+import { SERVER } from '../../src/core/server';
 
 export const SITE = 'http://127.0.0.1:4173';
+/** The real address, always answered by the local stand-in: see the host rules below. */
+const SERVER_HOST = new URL(SERVER).host;
 const BUILD = new URL('../../.output/chrome-mv3', import.meta.url).pathname;
 
 type Handler = (body: any, n: number) => { status?: number; headers?: Record<string, string>; json?: unknown; delay?: number; drop?: boolean };
@@ -301,7 +304,7 @@ interface Options {
 }
 
 export const test = base.extend<Options & { openrouter: FakeOpenRouter; satir: Satir }>({
-  hostPermissions: [[`${SITE.replace(/:\d+$/, '')}/*`, 'https://openrouter.ai/*', 'https://line-server.invalid/*'], { option: true }],
+  hostPermissions: [[`${SITE.replace(/:\d+$/, '')}/*`, 'https://openrouter.ai/*', `${SERVER}/*`], { option: true }],
   openrouter: async ({}, use) => {
     const dir = mkdtempSync(join(tmpdir(), 'satir-cert-'));
     execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=openrouter.ai', '-keyout', join(dir, 'k.pem'), '-out', join(dir, 'c.pem')], { stdio: 'ignore' });
@@ -314,8 +317,8 @@ export const test = base.extend<Options & { openrouter: FakeOpenRouter; satir: S
         const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
         if (req.method === 'OPTIONS') return void res.writeHead(204, cors).end();
         const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : null;
-        if (req.headers.host?.startsWith('line-server')) {
-          const { status, json, location } = fake.account.answer(req.method!, new URL(req.url!, 'https://line-server.invalid'), req.headers.authorization, body);
+        if (req.headers.host === SERVER_HOST) {
+          const { status, json, location } = fake.account.answer(req.method!, new URL(req.url!, SERVER), req.headers.authorization, body);
           return void res.writeHead(status, { 'content-type': 'application/json', ...(location && { location }) }).end(json === undefined ? undefined : JSON.stringify(json));
         }
         fake.requests.push({ path: req.url!, auth: req.headers.authorization, body });
@@ -348,7 +351,7 @@ export const test = base.extend<Options & { openrouter: FakeOpenRouter; satir: S
       channel: 'chromium', viewport: { width: 1000, height: 720 }, locale: 'tr-TR',
       args: [
         `--disable-extensions-except=${extension}`, `--load-extension=${extension}`, '--no-proxy-server', '--enable-unsafe-extension-debugging', '--ignore-certificate-errors',
-        `--host-resolver-rules=MAP openrouter.ai 127.0.0.1:${port}, MAP line-server.invalid 127.0.0.1:${port}, MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost`,
+        `--host-resolver-rules=MAP openrouter.ai 127.0.0.1:${port}, MAP ${SERVER_HOST} 127.0.0.1:${port}, MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost`,
       ],
     });
     const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
