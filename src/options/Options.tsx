@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { loadApiKey, saveApiKey } from '../background/settings-store';
 import { isUsable, pairSupport, type PairSupport } from '../core/capabilities';
 import { toCsv } from '../core/csv';
@@ -13,6 +14,7 @@ import type { ModelInfo } from '../providers/openrouter';
 import type { AccountState } from '../messages';
 import { send } from '../send';
 import { openShared, usePanelEvents, useSettings } from '../ui/hooks';
+import { Icon } from '../ui/Icon';
 
 interface SectionProps {
   settings: Settings;
@@ -20,10 +22,22 @@ interface SectionProps {
   update: (patch: Partial<Settings>) => Promise<void>;
 }
 
+/** The menu. Each id is also the section's address: options.html#reading. */
+const GROUPS = [
+  { title: null, items: [{ id: 'languages', name: 'section_languages' }, { id: 'reading', name: 'section_reading' }, { id: 'card', name: 'section_card' }, { id: 'privacy', name: 'section_privacy' }] },
+  { title: 'group_optional', items: [{ id: 'local-summary', name: 'section_local_summary' }, { id: 'openrouter', name: 'section_online' }, { id: 'account', name: 'section_account' }] },
+  { title: 'group_data', items: [{ id: 'data', name: 'section_data' }, { id: 'about', name: 'section_about' }] },
+] as const;
+type SectionId = (typeof GROUPS)[number]['items'][number]['id'];
+const SECTIONS: readonly { id: SectionId; name: MessageKey }[] = GROUPS.flatMap((g) => [...g.items]);
+const fromAddress = (): SectionId => SECTIONS.find((x) => `#${x.id}` === location.hash)?.id ?? 'languages';
+
 export function Options() {
   const { settings, t, update } = useSettings();
   const [saved, setSaved] = useState(false);
+  const [open, setOpen] = useState(fromAddress);
   const timer = useRef(0);
+  const menu = useRef<HTMLElement>(null);
   const change = useCallback(async (patch: Partial<Settings>) => {
     await update(patch);
     setSaved(true);
@@ -31,34 +45,86 @@ export function Options() {
     timer.current = window.setTimeout(() => setSaved(false), 1500);
   }, [update]);
   useEffect(() => void (document.title = t('options_title')), [t]);
+  useEffect(() => {
+    const follow = () => setOpen(fromAddress());
+    addEventListener('hashchange', follow);
+    return () => removeEventListener('hashchange', follow);
+  }, []);
+  // On a narrow window the menu is a strip that scrolls sideways.
+  useEffect(() => {
+    void menu.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [open, settings]);
   if (!settings) return null;
   const props = { settings, t, update: change };
+  const show = (id: SectionId, content: ReactNode) => <Section id={id} t={t} open={id === open} onFound={() => { flushSync(() => setOpen(id)); location.hash = id; }}>{content}</Section>;
   return (
-    <main className="settings-page">
-      <h1>{t('options_title')}</h1>
-      <Languages {...props} />
-      <Reading {...props} />
-      <Card {...props} />
-      <Privacy {...props} />
-      <LocalSummary {...props} />
-      <Online {...props} />
-      <AccountSection {...props} />
-      <Data {...props} />
-      <section>
-        <h2>{t('section_about')}</h2>
-        <p>{t('about_what')}</p>
-        <p>{t('about_how')}</p>
-        <p className="hint">
-          {t('about_sources')} <a href={chrome.runtime.getURL('dictionary/LICENSE.txt')} target="_blank" rel="noreferrer">{t('about_license_dictionary')}</a>,{' '}
-          <a href={chrome.runtime.getURL('wordnet/LICENSE.txt')} target="_blank" rel="noreferrer">{t('about_license_wordnet')}</a>
-        </p>
-        <p className="hint">
-          {t('about_code')} <a href={chrome.runtime.getURL('LICENSE.txt')} target="_blank" rel="noreferrer">AGPL-3.0</a> · <a href="https://github.com/ErgunKargun/line" target="_blank" rel="noreferrer">{t('about_source')}</a>
-        </p>
-        <p className="hint">{t('shortcuts')}</p>
-      </section>
-      <div role="status">{saved && <span className="saved">{t('settings_saved')}</span>}</div>
-    </main>
+    <div className="settings-page">
+      <nav ref={menu} aria-label={t('options_title')}>
+        <h1 className="logo" aria-label={t('options_title')}>Satır<small>{t('settings').toLocaleLowerCase(settings.uiLang)}</small></h1>
+        {GROUPS.map((group) => (
+          <div key={group.items[0].id}>
+            {group.title && <p>{t(group.title)}</p>}
+            <ul>
+              {group.items.map(({ id, name }) => <li key={id}><a href={`#${id}`} aria-current={id === open ? 'page' : undefined}>{t(name)}</a></li>)}
+            </ul>
+          </div>
+        ))}
+      </nav>
+      <main>
+        {show('languages', <Languages {...props} />)}
+        {show('reading', <Reading {...props} />)}
+        {show('card', <Card {...props} />)}
+        {show('privacy', <Privacy {...props} />)}
+        {show('local-summary', <LocalSummary {...props} />)}
+        {show('openrouter', <Online {...props} />)}
+        {show('account', <AccountSection {...props} />)}
+        {show('data', <Data {...props} />)}
+        {show('about', <About {...props} />)}
+      </main>
+      <div role="status">{saved && <span className="saved"><Icon name="check" />{t('settings_saved')}</span>}</div>
+    </div>
+  );
+}
+
+/** Closed sections stay in the page, so the browser's own search still finds them and opens the right one. */
+function Section({ id, t, open, onFound, children }: { id: SectionId; t: Translate; open: boolean; onFound: () => void; children: ReactNode }) {
+  const node = useRef<HTMLElement>(null);
+  const found = useRef(onFound);
+  useLayoutEffect(() => {
+    found.current = onFound;
+    // React writes `hidden` as a plain flag, which would keep the text out of the browser's search.
+    if (open) node.current!.removeAttribute('hidden');
+    else node.current!.setAttribute('hidden', 'until-found');
+  });
+  useEffect(() => {
+    const section = node.current!;
+    const reveal = () => found.current();
+    section.addEventListener('beforematch', reveal);
+    return () => section.removeEventListener('beforematch', reveal);
+  }, []);
+  return (
+    <section ref={node} id={id} aria-labelledby={`${id}-title`}>
+      <h2 id={`${id}-title`}>{t(SECTIONS.find((x) => x.id === id)!.name)}</h2>
+      {children}
+    </section>
+  );
+}
+
+function About({ t }: SectionProps) {
+  const file = (path: string) => ({ href: chrome.runtime.getURL(path), target: '_blank', rel: 'noreferrer' });
+  return (
+    <>
+      <p>{t('about_what')}</p>
+      <p>{t('about_how')}</p>
+      <p className="hint">
+        {t('about_sources')} <a {...file('dictionary/LICENSE.txt')}>{t('about_license_dictionary')}</a>, <a {...file('wordnet/LICENSE.txt')}>{t('about_license_wordnet')}</a>
+      </p>
+      <p className="hint">{t('about_font')} <a {...file('font/LICENSE.txt')}>OFL-1.1</a></p>
+      <p className="hint">
+        {t('about_code')} <a {...file('LICENSE.txt')}>AGPL-3.0</a> · <a href="https://github.com/ErgunKargun/line" target="_blank" rel="noreferrer">{t('about_source')}</a>
+      </p>
+      <p className="hint">{t('shortcuts')}</p>
+    </>
   );
 }
 
@@ -74,9 +140,9 @@ function Field({ label, help, warn, children }: { label: string; help?: string; 
   );
 }
 
-function Check({ label, help, checked, disabled, onChange }: { label: string; help?: string | undefined; checked: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
+function Check({ label, help, checked, disabled, inList = false, onChange }: { label: string; help?: string | undefined; checked: boolean; disabled?: boolean; inList?: boolean; onChange: (on: boolean) => void }) {
   return (
-    <label className="choice">
+    <label className={inList ? 'choice in-list' : 'choice'}>
       <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
       <span>{label}</span>
       {help && <span className="hint">{help}</span>}
@@ -108,8 +174,7 @@ function Languages({ settings, t, update }: SectionProps) {
   };
   const shown = support.filter((p) => learningLangs.includes(p.sourceLang) || learningLangs.includes(p.targetLang));
   return (
-    <section>
-      <h2>{t('section_languages')}</h2>
+    <>
       <Field label={t('ui_language')}>{(id) => (
         <select id={id} value={uiLang} onChange={(e) => void update({ uiLang: e.target.value as Settings['uiLang'] })}>
           <option value="tr">Türkçe</option>
@@ -126,13 +191,13 @@ function Languages({ settings, t, update }: SectionProps) {
           {LANGUAGES.map((l) => <option key={l.code} value={l.code} disabled={l.code !== nativeLang && !usable(l.code)}>{l[uiLang]}</option>)}
         </select>
       )}</Field>
-      <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 8 }}>
-        <legend style={{ padding: 0, marginBottom: 6 }}>{t('learning_languages')}</legend>
+      <fieldset>
+        <legend>{t('learning_languages')}</legend>
         {LANGUAGES.filter((l) => l.code !== nativeLang).map((l) => {
           const on = learningLangs.includes(l.code);
           const works = usable(l.code);
           return (
-            <Check key={l.code} label={l[uiLang]} checked={on} disabled={(!on && !works) || (on && learningLangs.length === 1)}
+            <Check key={l.code} inList label={l[uiLang]} checked={on} disabled={(!on && !works) || (on && learningLangs.length === 1)}
               help={support.length && !works ? t('language_unavailable', { lang: l[uiLang], reason: t('dir_none') }) : undefined}
               onChange={(add) => {
                 const langs = add ? [...learningLangs, l.code] : learningLangs.filter((x) => x !== l.code);
@@ -180,7 +245,7 @@ function Languages({ settings, t, update }: SectionProps) {
           })}
         </ul>
       </div>
-    </section>
+    </>
   );
 }
 
@@ -189,8 +254,7 @@ function Languages({ settings, t, update }: SectionProps) {
 function Reading({ settings, t, update }: SectionProps) {
   const { trigger } = settings;
   return (
-    <section>
-      <h2>{t('section_reading')}</h2>
+    <>
       <Field label={t('double_click')}>{(id) => (
         <select id={id} value={trigger.action} onChange={(e) => void update({ trigger: { ...trigger, action: e.target.value as 'save' | 'ask' } })}>
           <option value="save">{t('action_save')}</option>
@@ -216,7 +280,7 @@ function Reading({ settings, t, update }: SectionProps) {
       <Check label={t('inline_code')} help={t('inline_code_help')} checked={settings.inlineCode} onChange={(inlineCode) => void update({ inlineCode })} />
       <Check label={t('highlight_known')} checked={settings.highlightKnown} onChange={(highlightKnown) => void update({ highlightKnown })} />
       <Check label={t('fade_learned')} checked={settings.fadeLearned} onChange={(fadeLearned) => void update({ fadeLearned })} />
-    </section>
+    </>
   );
 }
 
@@ -228,18 +292,17 @@ function Card({ settings, t, update }: SectionProps) {
     void update({ cardFields: next });
   };
   return (
-    <section>
-      <h2>{t('section_card')}</h2>
+    <>
       <p className="hint">{t('card_help')}</p>
       <ul className="list">
         {cardFields.map((f, i) => {
           const label = t(`field_${f.id}`);
           return (
             <li key={f.id} data-field={f.id}>
-              <span className="grow"><Check label={label} checked={f.visible} onChange={(visible) => void update({ cardFields: cardFields.map((x) => (x.id === f.id ? { ...x, visible } : x)) })} /></span>
-              <span>
-                <button type="button" disabled={i === 0} aria-label={t('move_up', { field: label })} onClick={() => move(i, -1)}>↑</button>
-                <button type="button" disabled={i === cardFields.length - 1} aria-label={t('move_down', { field: label })} onClick={() => move(i, 1)}>↓</button>
+              <span className="grow"><Check inList label={label} checked={f.visible} onChange={(visible) => void update({ cardFields: cardFields.map((x) => (x.id === f.id ? { ...x, visible } : x)) })} /></span>
+              <span className="move">
+                <button type="button" className="square" disabled={i === 0} aria-label={t('move_up', { field: label })} onClick={() => move(i, -1)}><Icon name="up" /></button>
+                <button type="button" className="square" disabled={i === cardFields.length - 1} aria-label={t('move_down', { field: label })} onClick={() => move(i, 1)}><Icon name="lower" /></button>
               </span>
             </li>
           );
@@ -252,7 +315,7 @@ function Card({ settings, t, update }: SectionProps) {
           <option value="dark">{t('theme_dark')}</option>
         </select>
       )}</Field>
-    </section>
+    </>
   );
 }
 
@@ -285,8 +348,7 @@ function Privacy({ settings, t, update }: SectionProps) {
     if (!settings.blocklist.includes(rule)) void update({ blocklist: [...settings.blocklist, rule] });
   };
   return (
-    <section>
-      <h2>{t('section_privacy')}</h2>
+    <>
       <Check label={t('store_sentences')} help={t('store_sentences_help')} checked={settings.storeSentences} onChange={(storeSentences) => void update({ storeSentences })} />
       <div className="inline">
         <button type="button" className="secondary" onClick={() => {
@@ -316,13 +378,13 @@ function Privacy({ settings, t, update }: SectionProps) {
             </li>
           ))}
         </ul>
-        <form className="inline" style={{ marginTop: 10 }} onSubmit={(e) => { e.preventDefault(); block(); }}>
+        <form className="inline" onSubmit={(e) => { e.preventDefault(); block(); }}>
           <input value={host} placeholder={t('site_placeholder')} aria-label={t('add_site')} aria-invalid={Boolean(error)} onChange={(e) => setHost(e.target.value)} />
           <button type="submit" className="secondary">{t('add_site')}</button>
         </form>
         {error && <p className="warn" role="alert">{error}</p>}
       </div>
-    </section>
+    </>
   );
 }
 
@@ -335,15 +397,14 @@ function LocalSummary({ settings, t, update }: SectionProps) {
   useEffect(() => void localSummaryStatus('en').then(setStatus), []);
   const usable = status !== null && status !== 'no_device';
   return (
-    <section>
-      <h2>{t('section_local_summary')}</h2>
+    <>
       <p>{t('local_summary_help')}</p>
       <Check label={t('local_summary_enable')} checked={settings.localSummary} disabled={!usable && !settings.localSummary} onChange={(localSummary) => void update({ localSummary })} />
       <p className={status && !usable ? 'warn' : 'hint'} role="status">
         {!status ? t('local_checking') : usable ? `${t('local_suitable')} ${t(status === 'available' ? 'local_ready' : 'local_download_first')}` : t('local_no_device')}
       </p>
       <p className="hint">{t('local_requirements')}</p>
-    </section>
+    </>
   );
 }
 
@@ -393,8 +454,7 @@ function Online({ settings, t, update }: SectionProps) {
     return p ? t('model_price', { in: (p.prompt * 1e6).toFixed(2), out: (p.completion * 1e6).toFixed(2) }) : t('model_price_unknown');
   };
   return (
-    <section>
-      <h2>{t('section_online')}</h2>
+    <>
       <p>{t('online_help')}</p>
       <Check label={t('online_enable')} checked={online.enabled} onChange={(on) => void enable(on)} />
       <p className="hint" data-testid="sent">{t('online_sent', { sentence: online.sendSentence ? t('online_sent_sentence') : '' })}</p>
@@ -425,7 +485,7 @@ function Online({ settings, t, update }: SectionProps) {
           {usage.unknownCost > 0 && ` ${t('usage_unknown', { n: usage.unknownCost })}`}</p>
       )}
       <div><button type="button" className="secondary" onClick={() => void send({ type: 'clear-cache' }).then(() => setMessage(t('cache_cleared')))}>{t('clear_cache')}</button></div>
-    </section>
+    </>
   );
 }
 
@@ -457,8 +517,7 @@ function AccountSection({ settings, t, update }: SectionProps) {
   const warning = problem ?? (account?.error && `account_err_${account.error}` as const);
   const signInButton = <button type="button" className="secondary" disabled={busy !== null} onClick={() => void signIn()}>{t('account_sign_in')}</button>;
   return (
-    <section>
-      <h2>{t('section_account')}</h2>
+    <>
       <p>{t('account_help')}</p>
       <Check label={t('account_context')} help={t('account_context_help')} checked={settings.syncContext} onChange={(syncContext) => void update({ syncContext })} />
       {account ? (
@@ -479,7 +538,7 @@ function AccountSection({ settings, t, update }: SectionProps) {
       ) : <div>{signInButton}</div>}
       <p className="hint" role="status">{busy && t(busy)}</p>
       {warning && <p className="warn" role="alert">{t(warning)}</p>}
-    </section>
+    </>
   );
 }
 
@@ -531,8 +590,7 @@ function Data({ settings, t, update }: SectionProps) {
     }
   };
   return (
-    <section>
-      <h2>{t('section_data')}</h2>
+    <>
       <div className="inline">
         <button type="button" className="secondary" onClick={guard(async () => {
           const data = await (await openShared()).exportAll();
@@ -544,6 +602,6 @@ function Data({ settings, t, update }: SectionProps) {
       </div>
       <Check label={t('import_settings')} help={t('import_help')} checked={withSettings} onChange={setWithSettings} />
       {message && <p className={message.warn ? 'warn' : 'hint'} role={message.warn ? 'alert' : 'status'}>{message.text}</p>}
-    </section>
+    </>
   );
 }

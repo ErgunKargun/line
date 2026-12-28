@@ -1,12 +1,14 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { savedCard } from '../cards/card';
+import { otherMeaning, savedCard } from '../cards/card';
 import type { CardModel, Direction, Encounter } from '../core/types';
 import { learningStatus } from '../core/srs';
 import type { ScrollResult } from '../messages';
 import { send } from '../send';
 import { renderCard } from '../ui/card';
+import { Icon } from '../ui/Icon';
 import type { NotebookEntry } from '../db/store';
 import type { ViewProps } from './ArticleView';
+import { leadOf } from './lead';
 
 type Props = Omit<ViewProps, 'entries'> & { entry: NotebookEntry; scope: 'article' | 'notebook' };
 
@@ -53,6 +55,8 @@ export function WordRow({ entry, scope, settings, t, active, docKey, setUndo }: 
 
   const inPage = main !== null && main.docKey === docKey;
   const definition = card.learningDefinition ?? card.sourceExplanation;
+  const openQuestion = card.fromOtherContext || card.senseStatus === 'ambiguous';
+  const other = openQuestion && card.translation ? otherMeaning(card.translation.text, card.options.map((o) => o.translation)) : null;
   return (
     <li ref={row} className="row" data-word={word.id}>
       <button
@@ -60,15 +64,20 @@ export function WordRow({ entry, scope, settings, t, active, docKey, setUndo }: 
         onKeyDown={(e) => e.key === 'Escape' && setPreview(null)}
         onClick={() => (inPage ? void goTo(main) : setOpen(!open))}
       >
-        <span className="word" lang={word.sourceLang}>{main?.surface ?? word.surface}</span>
-        {card.translation ? <span className="translation" lang={word.targetLang}>{card.surfaceTranslation && card.translation ? `${card.translation.text} · ${card.surfaceTranslation}` : card.translation.text}</span>
-          : word.sourceLang !== word.targetLang && <span className="missing">{card.enrichment.state === 'sent' || card.enrichment.state === 'pending' ? t('loading') : t('no_translation')}</span>}
-        {definition && <span className="definition" lang={definition.lang}>{definition.text}</span>}
-        {scope === 'notebook' && main && <span className="origin">{main.docTitle || main.host || t('other_device')}</span>}
-        {(card.fromOtherContext || card.senseStatus === 'ambiguous') && <span className="origin">{t(card.fromOtherContext ? 'not_confirmed' : 'ambiguous')}</span>}
+        <span className="source">
+          <span className="word" lang={word.sourceLang}>{main?.surface ?? word.surface}</span>
+          {main && <RestOfSentence enc={main} lang={word.sourceLang} fallback={scope === 'notebook' ? main.docTitle || main.host || t('other_device') : ''} />}
+        </span>
+        <span className="under">
+          {card.translation ? <span className="translation" lang={word.targetLang}>{card.surfaceTranslation ? `${card.translation.text} · ${card.surfaceTranslation}` : card.translation.text}</span>
+            : word.sourceLang !== word.targetLang && <span className="missing">{card.enrichment.state === 'sent' || card.enrichment.state === 'pending' ? t('loading') : t('no_translation')}</span>}
+          {' '}
+          {other ? <span className="other" lang={word.targetLang}>/ {other}</span>
+            : openQuestion && <span className="other">{t(card.fromOtherContext ? 'not_confirmed' : 'ambiguous')}</span>}
+        </span>
       </button>
       <button type="button" className="row-more" aria-expanded={open} aria-label={t('details_for', { word: word.surface })} onClick={() => setOpen(!open)}>
-        <span aria-hidden="true">{open ? '−' : '+'}</span>
+        <Icon name="down" />
       </button>
       {card.enrichment.error && <p className="warn">{t(`err_${card.enrichment.error}`)}</p>}
       {message && <p className="warn" role="alert">{message}</p>}
@@ -76,28 +85,32 @@ export function WordRow({ entry, scope, settings, t, active, docKey, setUndo }: 
       {open && (
         <div className="details">
           <InlineCard card={card} settings={settings} t={t} act={act} />
+          <section>
+            <h3>{t('sources')}</h3>
+            <ul className="sources">
+              {encounters.map((enc) => (
+                <li key={enc.id}>
+                  <Sentence enc={enc} lang={word.sourceLang} fallback={t('sentence_not_stored')} />
+                  <span className="origin">{enc.docTitle || enc.host || t('other_device')} · {t('selections', { n: enc.selectionCount })}{meaningOf(entry, enc) && ` · ${meaningOf(entry, enc)}`}</span>
+                  {enc.docKey === docKey
+                    ? <button type="button" className="link" onClick={() => void goTo(enc)}>{t('go_to_sentence')}</button>
+                    : enc.docKey && <a href={enc.docKey} target="_blank" rel="noreferrer noopener">{t('open_source')}</a>}
+                </li>
+              ))}
+            </ul>
+          </section>
           {main && <MeaningEditor key={`${main.id}:${main.senseId}`} card={card} encounterId={main.id} definitionLang={definition?.lang ?? settings.activeLearning} t={t} act={act} />}
           <NoteEditor key={word.id} wordId={word.id} note={word.note} t={t} act={act} />
           <label className="check">
             <input type="checkbox" checked={word.difficult} onChange={(e) => void act(send({ type: 'update-word', wordId: word.id, difficult: e.target.checked }))} />
             {t('difficult')}
           </label>
-          <h3>{t('sources')}</h3>
-          <ul className="sources">
-            {encounters.map((enc) => (
-              <li key={enc.id}>
-                <Sentence enc={enc} lang={word.sourceLang} fallback={t('sentence_not_stored')} />
-                <span className="origin">{enc.docTitle || enc.host || t('other_device')} · {t('selections', { n: enc.selectionCount })}{meaningOf(entry, enc) && ` · ${meaningOf(entry, enc)}`}</span>
-                {enc.docKey === docKey
-                  ? <button type="button" className="link" onClick={() => void goTo(enc)}>{t('go_to_sentence')}</button>
-                  : enc.docKey && <a href={enc.docKey} target="_blank" rel="noreferrer noopener">{t('open_source')}</a>}
-              </li>
-            ))}
-          </ul>
-          <p className="hint">
-            {t(`status_${learningStatus(word.review)}`)} · {word.review.dueAt ? t('next_review', { date: new Date(word.review.dueAt).toLocaleString(settings.uiLang, { dateStyle: 'medium', timeStyle: 'short' }) }) : t('never_reviewed')}
-          </p>
-          <button type="button" className="secondary" onClick={() => void remove()}>{t('delete')}</button>
+          <div className="last">
+            <p className="hint">
+              {t(`status_${learningStatus(word.review)}`)} · {word.review.dueAt ? t('next_review', { date: new Date(word.review.dueAt).toLocaleString(settings.uiLang, { dateStyle: 'medium', timeStyle: 'short' }) }) : t('never_reviewed')}
+            </p>
+            <button type="button" className="secondary" onClick={() => void remove()}>{t('delete')}</button>
+          </div>
         </div>
       )}
     </li>
@@ -105,6 +118,15 @@ export function WordRow({ entry, scope, settings, t, active, docKey, setUndo }: 
 }
 
 const meaningOf = (entry: NotebookEntry, enc: Encounter): string => entry.senses.find((s) => s.id === enc.senseId)?.translation ?? '';
+
+/** What follows the word in its sentence, so the row reads on from the word. A closing word is quoted with what led to it. */
+function RestOfSentence({ enc, lang, fallback }: { enc: Encounter; lang: string; fallback: string }) {
+  if (!enc.sentence) return fallback && <span> · {fallback}</span>;
+  const i = enc.sentence.indexOf(enc.surface);
+  const rest = i < 0 ? '' : enc.sentence.slice(i + enc.surface.length);
+  if (/\p{L}/u.test(rest)) return <span lang={lang}>{rest}</span>;
+  return i > 0 && <span lang={lang}> {leadOf(enc.sentence.slice(0, i))} {enc.surface}{rest}</span>;
+}
 
 function Sentence({ enc, lang, fallback }: { enc: Encounter; lang: string; fallback: string }) {
   if (!enc.sentence) return <em>{fallback}</em>;
@@ -134,7 +156,7 @@ function InlineCard({ card, settings, t, act }: CardProps & { act: (job: Promise
     const id = card.encounterId;
     const liveSentence = card.example;
     ref.current!.replaceChildren(renderCard(card, {
-      fields: settings.cardFields, t, uiLang: settings.uiLang,
+      fields: settings.cardFields, t, uiLang: settings.uiLang, embedded: true,
       actions: id ? {
         choose: (choice) => void act(send({ type: 'choose', encounterId: id, ref: choice, liveSentence })),
         redirect: (direction: Direction) => void act(send({ type: 'redirect', encounterId: id, direction, liveSentence })),
@@ -161,7 +183,7 @@ function MeaningEditor({ card, encounterId, definitionLang, t, act }: EditProps 
   };
   return (
     <details>
-      <summary>{t('edit')}: {t('meaning')}</summary>
+      <summary>{t('edit')}: {t('meaning')}<Icon name="down" /></summary>
       <form className="edit" onSubmit={(e) => { e.preventDefault(); submit(); }}>
         {card.sourceLang !== card.targetLang && (
           <label>{t('translation')}<input value={translation} lang={card.targetLang} maxLength={400} onChange={(e) => setTranslation(e.target.value)} /></label>

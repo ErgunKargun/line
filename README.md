@@ -13,7 +13,7 @@ Satır bağımsız bir Chrome eklentisidir (Manifest V3, Chrome 138+). Hesap ger
 3. **Paketlenmemiş öğe yükle**'ye bas ve açtığın klasörü seç.
 4. Araç çubuğundaki yapboz simgesinden Satır'ı sabitle.
 
-Klasörü silersen veya taşırsan eklenti çalışmaz. **Eklentiyi kaldırmak defteri de siler**; önce Ayarlar → *JSON yedeği indir*.
+Klasörü silersen veya taşırsan eklenti çalışmaz. **Eklentiyi kaldırmak defteri de siler**; önce Ayarlar → *Yedek ve dışa aktarma* → *JSON yedeği indir*.
 
 ### Kaynaktan
 
@@ -39,7 +39,7 @@ npm run demo
 
 1. `http://127.0.0.1:4173` adresine git.
 2. Araç çubuğundaki **Satır** simgesine bas. Yan panel açılır ve eklenti yalnızca bu sekmede başlar.
-3. İlk paragraftaki **jitter** kelimesine çift tıkla. Kart çıkar; kelime panele eklenir.
+3. İlk paragraftaki **jitter** kelimesine çift tıkla. Karşılık, tanım ve cümledeki anlamı gösteren kart çıkar; kelime panele eklenir. Başka anlamlar, seçimi genişletme ve çeviri yönü kartın sağ altındaki açılır düğmededir.
 4. **Escape** ile kapat, fareyi kelimenin üzerinde beklet: aynı kart ağa çıkmadan yeniden gelir.
 5. Üstteki *Network jitter* bağlantısına git, simgeye yeniden bas ve oradaki *jitter*'a çift tıkla: bu kez ağdaki anlamı görünür.
 6. İki ila sekiz kelime seçersen **İfadeyi ekle** düğmesi çıkar. Örnek: *at least once*.
@@ -71,7 +71,9 @@ Kısayollar `chrome://extensions/shortcuts` sayfasından değişir. Seçime sağ
 
 Paketteki sözlük, kelimenin çevresindeki sözcüklere bakarak anlamları sıralar ama doğru anlamı garanti etmez. Birden çok anlam varsa kart bunu söyler ve diğerlerini seçmene izin verir.
 
-**Lisanslar.** Sözlük verisi Wiktionary ve Vikisözlük'ten türetilmiş `@langle/en-tr` paketinden gelir; bazı anlamları ve sıralamayı yapay zekâ üretmiştir. Veri ve türetilen dosyalar CC BY-SA 4.0 lisanslıdır (`dictionary/LICENSE.txt`). WordNet, Princeton University'nin lisansıyla dağıtılır (`wordnet/LICENSE.txt`).
+Arayüz *Atkinson Hyperlegible Next* yazı tipiyle gelir; dosyaları paketin içindedir, internetten alınmaz.
+
+**Lisanslar.** Sözlük verisi Wiktionary ve Vikisözlük'ten türetilmiş `@langle/en-tr` paketinden gelir; bazı anlamları ve sıralamayı yapay zekâ üretmiştir. Veri ve türetilen dosyalar CC BY-SA 4.0 lisanslıdır (`dictionary/LICENSE.txt`). WordNet, Princeton University'nin lisansıyla dağıtılır (`wordnet/LICENSE.txt`). Yazı tipi SIL Open Font License 1.1 lisanslıdır (`font/LICENSE.txt`).
 
 ### OpenRouter'ı açmak
 
@@ -87,7 +89,7 @@ Ayarlar → *OpenRouter* → aç, anahtarını gir, *Model listesini getir*, kel
 | Zorlandım | Basamak değişmez, süre yarıya iner (en az 1 gün) |
 | Bilemedim | 10 dakika sonra, baştan |
 
-Karta bakmak yanıt sayılmaz.
+Karta bakmak yanıt sayılmaz. Sekmenin altında zamanı gelen kelime sayısı görünür; ekran yarın ve önümüzdeki yedi günde kaç kelimenin geleceğini de söyler.
 
 ## Özet
 
@@ -152,9 +154,9 @@ Bu komut kod kurallarını, tip denetimini, birim testlerini, derlemeyi ve taray
 Otomasyon Chrome'un kendi izin pencerelerine basamaz. Kurulumdan sonra bir kez dene:
 
 1. Bir blog yazısında simgeye bas, panelde **Bu sitede hep açık**'ı seç, Chrome'un penceresinde izin ver. Sayfayı yenile: Satır kendiliğinden açılmalı.
-2. Ayarlar → *Hep açık olduğu siteler* → **Kaldır**. Açık sayfadaki işaretler kaybolmalı; yenileyince Satır başlamamalı.
+2. Ayarlar → *Gizlilik ve siteler* → *Hep açık olduğu siteler* → **Kaldır**. Açık sayfadaki işaretler kaybolmalı; yenileyince Satır başlamamalı.
 3. Bir ifade seçip `Alt+Shift+K`'ye bas, sonra başka bir ifadede sağ tık menüsünü dene.
-4. Ayarlar → *Çeviri yönleri* → **İndir**. Paket inince sözlükte olmayan bir kelimenin Türkçe karşılığı panel açıkken gelmeli.
+4. Ayarlar → *Diller* → *Çeviri yönleri* → **İndir**. Paket inince sözlükte olmayan bir kelimenin Türkçe karşılığı panel açıkken gelmeli.
 5. OpenRouter kullanacaksan kendi anahtarınla bir kelime ve kısa bir özet dene.
 
 ## Bilinen sınırlar
@@ -168,4 +170,4 @@ Otomasyon Chrome'un kendi izin pencerelerine basamaz. Kurulumdan sonra bir kez d
 
 © 2026 Ergun Kargun. Kod [GNU AGPL 3.0](LICENSE) lisanslıdır (`AGPL-3.0-only`): kullanabilir, değiştirebilir ve dağıtabilirsin; değiştirdiğin sürümü dağıtır veya ağ üzerinden sunarsan kaynak kodunu da aynı lisansla açman gerekir. Garanti verilmez.
 
-Sözlük verisi bu lisansın dışındadır: `dictionary/` CC BY-SA 4.0, `wordnet/` Princeton WordNet lisansıyla gelir.
+Sözlük verisi ve yazı tipi bu lisansın dışındadır: `dictionary/` CC BY-SA 4.0, `wordnet/` Princeton WordNet, `src/ui/font/` SIL OFL 1.1 lisansıyla gelir.

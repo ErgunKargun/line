@@ -25,6 +25,14 @@ export function schedule(state: ReviewState, grade: Grade, now: number): ReviewS
   return { ...base, step, dueAt: now + LADDER_DAYS[step - 1]! * DAY };
 }
 
+/** Words that will come due: on tomorrow's date, and at any time in the next seven days. */
+export function upcoming(words: ReadonlyArray<Pick<Word, 'review'>>, now: number): { tomorrow: number; week: number } {
+  const today = new Date(now);
+  const midnight = (days: number) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + days).getTime();
+  const between = (from: number, to: number) => words.filter(({ review: { dueAt } }) => dueAt !== null && dueAt >= from && dueAt < to).length;
+  return { tomorrow: between(midnight(1), midnight(2)), week: between(now + 1, now + 7 * DAY) };
+}
+
 export type LearningStatus = 'new' | 'learning' | 'learned';
 
 export function learningStatus(review: ReviewState): LearningStatus {

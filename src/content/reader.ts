@@ -7,6 +7,7 @@ import { send } from '../send';
 import type { CardActions } from '../ui/card';
 import { AddButton } from './add-button';
 import { blockOf, isExcluded, offsetOf, readBlock } from './dom-text';
+import { addCardFont } from './font';
 import { detectWithModel } from '../providers/chrome-ai';
 import { extractArticle } from './extract';
 import { Marks, type LiveMark } from './marks';
@@ -41,6 +42,7 @@ export class Reader {
   private readonly popover = new Popover(() => this.onClosed());
   private readonly add = new AddButton();
   private marks!: Marks;
+  private removeFont = (): void => undefined;
   private readonly cards = new Map<string, CardModel>();
   /** Sentences of this visit, so a card can show them even when storing is off. Never persisted. */
   private readonly sentences = new Map<string, string>();
@@ -62,6 +64,7 @@ export class Reader {
     const hello = await this.hello();
     if (!hello) return this.stop();
     this.marks = new Marks(() => this.checkRoute());
+    this.removeFont = addCardFont();
     this.apply(hello);
     this.listen();
   }
@@ -327,8 +330,9 @@ export class Reader {
     this.subject = subject;
     const { card, range } = subject;
     const word = card?.surface ?? subject.selection?.surface ?? '';
+    this.marks.open(range);
     this.popover.show(card, {
-      fields: this.settings.cardFields, t: this.t, uiLang: this.settings.uiLang, theme: this.settings.theme, pinned: this.popover.pinned,
+      fields: this.settings.cardFields, t: this.t, uiLang: this.settings.uiLang, theme: this.settings.theme, tint: this.marks.tint, pinned: this.popover.pinned,
       message: subject.message, label: card ? this.t('card_label', { word }) : word, loading: this.t('loading'), actions: this.actions(subject),
     }, () => anchorRect(range), focus);
   }
@@ -337,8 +341,9 @@ export class Reader {
     const at = range ?? document.createRange();
     this.ticket++;
     this.subject = null;
+    this.marks.open(range);
     this.popover.show(null, {
-      fields: [], t: this.t, uiLang: this.settings.uiLang, theme: this.settings.theme, label: 'Satır', loading: text, actions: {},
+      fields: [], t: this.t, uiLang: this.settings.uiLang, theme: this.settings.theme, tint: this.marks.tint, label: 'Satır', loading: text, actions: {},
     }, () => (range ? anchorRect(at) : new DOMRect(innerWidth - 360, 8, 1, 1)));
     clearTimeout(this.noticeTimer);
     this.noticeTimer = window.setTimeout(() => this.popover.close(), ms);
@@ -404,6 +409,7 @@ export class Reader {
   private onClosed(): void {
     clearTimeout(this.noticeTimer);
     this.stay();
+    this.marks.open(null);
     this.subject = null;
     this.hovered = null;
     this.ticket++;
@@ -508,6 +514,7 @@ export class Reader {
     this.popover.close();
     this.add.hide();
     this.marks?.stop();
+    this.removeFont();
     this.cards.clear();
     this.sentences.clear();
     this.blocks.clear();

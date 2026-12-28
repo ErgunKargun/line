@@ -3,6 +3,7 @@ import type { Translate } from '../core/i18n';
 import type { ActivationResult } from '../background/access';
 import { send } from '../send';
 import type { ActiveTab } from '../ui/hooks';
+import { Sample } from './Sample';
 
 export function Activation({ active, t }: { active: ActiveTab; t: Translate }) {
   const [message, setMessage] = useState<string | null>(null);
@@ -29,6 +30,7 @@ export function Activation({ active, t }: { active: ActiveTab; t: Translate }) {
   const host = state?.origin?.replace(/^https?:\/\/|\/\*$/g, '');
   return (
     <section className="activation">
+      <Sample />
       <h2>{t('activate_title')}</h2>
       <p>{t('activate_body')}</p>
       <div className="actions">

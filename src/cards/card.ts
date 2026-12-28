@@ -30,6 +30,13 @@ export function senseOptions(dir: Direction, surface: string, sentence: string |
   return options;
 }
 
+/** One meaning among the others that the main one does not name already. */
+export function otherMeaning(main: string, others: readonly string[]): string | null {
+  const terms = (text: string) => text.split(/[,;]/).map((x) => x.trim()).filter(Boolean);
+  const said = new Set(terms(main).map((x) => x.toLowerCase()));
+  return others.flatMap(terms).find((x) => !said.has(x.toLowerCase())) ?? null;
+}
+
 export interface CardParts {
   dir: Direction;
   surface: string;
