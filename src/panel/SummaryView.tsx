@@ -5,7 +5,7 @@ import { loadApiKey } from '../background/settings-store';
 import { languageName, LANGUAGES } from '../core/languages';
 import { PROVIDERS } from '../core/online-providers';
 import { modelsFor, type Settings } from '../core/settings';
-import { MAX_CHARS, outputLangs, planSummary, wordCount, type SummaryDraft, type SummaryReply, type Warning } from '../core/summary';
+import { MAX_CHARS, outputLangs, planSummary, summaryCacheKey, wordCount, type SummaryDraft, type SummaryReply, type Warning } from '../core/summary';
 import type { ExtractReply, ScrollResult } from '../messages';
 import { estimateCost } from '../providers/chat';
 import { send } from '../send';
@@ -19,7 +19,7 @@ type Langs = SummaryReply['summary']['langs'];
 type State =
   | { step: 'idle'; message: string | null; offerSelection: boolean }
   | { step: 'confirm'; scope: Scope; blocks: Block[]; lang: string | null; message: string | null }
-  | { step: 'running'; hash: string; langs: Langs; draft: SummaryDraft }
+  | { step: 'running'; key: string; langs: Langs; draft: SummaryDraft }
   | { step: 'done'; reply: SummaryReply; scope: Scope; words: number };
 
 const IDLE: State = { step: 'idle', message: null, offerSelection: false };
@@ -33,7 +33,7 @@ export function SummaryView(props: ViewProps & { update: (patch: Partial<Setting
   const providerName = PROVIDERS[online.provider].name;
   useEffect(() => void loadApiKey(online.provider).then((k) => setHasKey(Boolean(k))), [online.provider, settings, state.step]);
   usePanelEvents((e) => {
-    if (e.event === 'summary') setState((s) => (s.step === 'running' && s.hash === e.contentHash ? { ...s, draft: e.draft } : s));
+    if (e.event === 'summary') setState((s) => (s.step === 'running' && s.key === e.key ? { ...s, draft: e.draft } : s));
   });
   if (!docKey || active.tabId === null) return <section className="summary"><p>{t('summary_needs_page')}</p></section>;
   const { tabId } = active;
@@ -47,9 +47,9 @@ export function SummaryView(props: ViewProps & { update: (patch: Partial<Setting
     setState({ step: 'confirm', scope, blocks: found.blocks, lang: found.lang, message: null });
   };
   const run = async (scope: Scope, blocks: Block[], lang: string | null) => {
-    const langs = outputLangs(settings, lang).map((l) => l.code);
+    const langs = outputLangs(settings, lang);
     const { hash } = planSummary(blocks, langs.length);
-    setState({ step: 'running', hash, langs, draft: { mainIdea: [], points: [] } });
+    setState({ step: 'running', key: summaryCacheKey(hash, langs, online.provider, model), langs: langs.map((l) => l.code), draft: { mainIdea: [], points: [] } });
     try {
       setState({ step: 'done', scope, words: wordCount(blocks), reply: await send<SummaryReply>({ type: 'summarize', tabId, scope, contentHash: hash }) });
     } catch (error) {
@@ -64,7 +64,7 @@ export function SummaryView(props: ViewProps & { update: (patch: Partial<Setting
       <section className="summary" aria-busy="true">
         <Written {...state.draft} langs={state.langs} t={t} tabId={tabId} />
         <p className="hint" role="status">{t(state.draft.mainIdea.length ? 'summary_writing' : 'summary_reading')}</p>
-        <button type="button" className="secondary" onClick={() => void send({ type: 'cancel-summary' })}>{t('cancel')}</button>
+        <button type="button" className="secondary" onClick={() => void send({ type: 'cancel-summary', key: state.key })}>{t('cancel')}</button>
       </section>
     );
   }

@@ -37,7 +37,7 @@ export default defineBackground(() => {
     });
     // Before any new work: whatever was in flight belonged to a worker that no longer exists.
     void notebook.recover();
-    const summarizer = new Summarizer({ store, notebook, draft: (contentHash, draft) => tellPanels({ event: 'summary', contentHash, draft }) });
+    const summarizer = new Summarizer({ store, notebook, draft: (key, draft) => tellPanels({ event: 'summary', key, draft }) });
     const syncer = new Syncer({
       store,
       settings: loadSettings,
@@ -215,7 +215,7 @@ export default defineBackground(() => {
         return summarizer.summarize(page.blocks, page.lang, await loadSettings());
       }
       case 'cancel-summary':
-        summarizer.cancel();
+        summarizer.cancel(message.key);
         return true;
       case 'account':
         return accountState();

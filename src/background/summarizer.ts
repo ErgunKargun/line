@@ -9,7 +9,7 @@ interface Deps {
   store: Store;
   notebook: Notebook;
   /** Receives the summary so far while it is being written. */
-  draft: (contentHash: string, draft: SummaryDraft) => void;
+  draft: (key: string, draft: SummaryDraft) => void;
   fetchFn?: typeof fetch;
 }
 
@@ -18,13 +18,13 @@ const SILENCE = 60_000;
 const DRAFT_EVERY = 80;
 
 export class Summarizer {
-  private readonly running = new Map<string, Promise<SummaryReply>>();
-  private abort: AbortController | null = null;
+  private readonly running = new Map<string, { job: Promise<SummaryReply>; abort: AbortController }>();
 
   constructor(private readonly deps: Deps) {}
 
-  cancel(): void {
-    this.abort?.abort();
+  /** `key` is what `summaryCacheKey` gives: two windows can each be writing their own summary. */
+  cancel(key: string): void {
+    this.running.get(key)?.abort.abort();
   }
 
   /** Runs only after an explicit click. Text lives in memory for the call; only summaries are cached. */
@@ -34,20 +34,18 @@ export class Summarizer {
     const cacheKey = summaryCacheKey(plan.hash, langs, settings.online.provider, modelsFor(settings.online).summary);
     const cached = (await this.deps.store.cached(cacheKey)) as Summary | undefined;
     if (cached) return { summary: cached, fromCache: true };
-    let job = this.running.get(cacheKey);
-    if (!job) {
-      job = this.run(blocks, langs, plan, settings, cacheKey).finally(() => this.running.delete(cacheKey));
-      this.running.set(cacheKey, job);
-    }
+    const running = this.running.get(cacheKey);
+    if (running) return running.job;
+    const abort = new AbortController();
+    const job = this.run(blocks, langs, plan, settings, cacheKey, abort).finally(() => this.running.delete(cacheKey));
+    this.running.set(cacheKey, { job, abort });
     return job;
   }
 
-  private async run(blocks: readonly Block[], langs: ReturnType<typeof outputLangs>, plan: SummaryPlan, settings: Settings, cacheKey: string): Promise<SummaryReply> {
+  private async run(blocks: readonly Block[], langs: ReturnType<typeof outputLangs>, plan: SummaryPlan, settings: Settings, cacheKey: string, abort: AbortController): Promise<SummaryReply> {
     const { provider, allowDataCollection } = settings.online;
     const model = modelsFor(settings.online).summary;
     const limits = pointLimits(blocks);
-    const abort = new AbortController();
-    this.abort = abort;
     // Long model calls outlast the worker's idle limit; touching an extension API resets it.
     const awake = setInterval(() => void globalThis.chrome?.runtime?.getPlatformInfo?.(), 20_000);
     let answer = '';
@@ -57,7 +55,7 @@ export class Summarizer {
       answer += text;
       if (Date.now() - shownAt < DRAFT_EVERY) return;
       shownAt = Date.now();
-      this.deps.draft(plan.hash, read(false));
+      this.deps.draft(cacheKey, read(false));
     };
     let cut = false;
     try {
@@ -68,12 +66,12 @@ export class Summarizer {
           provider, key, model, system: summaryPrompt(langs, limits), user: articleText(blocks), maxTokens: 1200 * langs.length, timeoutMs: SILENCE, allowDataCollection, signal: abort.signal,
         }, onText, this.deps.fetchFn));
     } catch (error) {
-      // What arrived before the connection broke is paid for and readable.
-      if (!(error instanceof ProviderError) || abort.signal.aborted || !read(true).points.length) throw error;
+      // What arrived before the connection broke is paid for and readable, except the sentence it broke in.
+      answer = answer.slice(0, answer.lastIndexOf('\n') + 1);
+      if (!(error instanceof ProviderError) || abort.signal.aborted || !isUsable(read(true), limits)) throw error;
       cut = true;
     } finally {
       clearInterval(awake);
-      if (this.abort === abort) this.abort = null;
     }
     const { mainIdea, points } = read(true);
     if (!isUsable({ mainIdea, points }, limits)) throw new ProviderError('invalid_schema', true);

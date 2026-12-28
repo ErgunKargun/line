@@ -3,7 +3,7 @@ import { Notebook } from '../../src/background/notebook';
 import { Summarizer } from '../../src/background/summarizer';
 import { withIds, type Block } from '../../src/core/article';
 import { parseSettings, type Settings } from '../../src/core/settings';
-import { articleText, checkPoint, MAX_CHARS, numbersIn, outputLangs, planSummary, pointLimits, readSummary, summaryPrompt } from '../../src/core/summary';
+import { articleText, checkPoint, MAX_CHARS, numbersIn, outputLangs, planSummary, pointLimits, readSummary, summaryCacheKey, summaryPrompt } from '../../src/core/summary';
 import { Store } from '../../src/db/store';
 
 const filler = (i: number, size: number) => `Paragraph ${i} explains queues. `.repeat(Math.ceil(size / 30));
@@ -145,7 +145,16 @@ describe('summarizer', () => {
   it('hands over the summary while it is being written', async () => {
     const blocks = article(4, 300);
     await summarizer.summarize(blocks, 'en', settings);
-    expect(draft).toHaveBeenCalledWith(planSummary(blocks, 2).hash, { mainIdea: ['Main idea.', 'Ana'], points: [] });
+    expect(draft).toHaveBeenCalledWith(expect.any(String), { mainIdea: ['Main idea.', 'Ana'], points: [] });
+  });
+
+  it('keeps two summaries of the same text apart while both are being written', async () => {
+    const blocks = article(4, 300);
+    fetchFn.mockImplementation(async (_, init) => String(init!.body).includes('French') ? streamed(['# Idée.\n- [2] Un.']) : streamed(GOOD));
+    await Promise.all([summarizer.summarize(blocks, 'en', settings), summarizer.summarize(blocks, 'en', online({ summaryLang: 'fr' }))]);
+    const ideas = new Map<string, Set<string>>();
+    for (const [key, { mainIdea }] of draft.mock.calls) ideas.set(key, (ideas.get(key) ?? new Set()).add(mainIdea[0]));
+    expect([...ideas.values()].map((set) => [...set])).toEqual([['Main idea.'], ['Idée.']]);
   });
 
   it('does not mix up two providers that offer the same model', async () => {
@@ -185,19 +194,41 @@ describe('summarizer', () => {
     expect(await summarizer.summarize(blocks, 'en', settings)).toMatchObject({ fromCache: false, summary: { cut: false } });
   });
 
+  it.each([
+    ['one language', { summaryLang: 'en' }, ['# Main idea.\n- [2] It is ready.\n- [4] Do not de'], ['It is ready.']],
+    ['the second language', {}, ['# Main idea.\n= Ana fikir.\n- [2] It is ready.\n= Hazır.\n- [4] Do not delete it.\n= Onu sil'], ['It is ready.']],
+  ])('leaves out the sentence in which the connection broke: %s', async (_, patch, pieces, kept) => {
+    fetchFn.mockImplementation(async () => streamed(pieces, null));
+    const { summary } = await summarizer.summarize(article(4, 300), 'en', online(patch));
+    expect(summary.cut).toBe(true);
+    expect(summary.points.map((p) => p.texts[0])).toEqual(kept);
+  });
+
+  it('keeps the main idea of a short text when the connection breaks after it', async () => {
+    fetchFn.mockImplementation(async () => streamed(['# Main idea.\n= Ana fikir.\n'], null));
+    const { summary } = await summarizer.summarize(withIds([{ kind: 'paragraph', text: 'Only one.' }]), 'en', settings);
+    expect(summary).toMatchObject({ cut: true, mainIdea: ['Main idea.', 'Ana fikir.'], points: [] });
+  });
+
   it('reports a refusal once', async () => {
     fetchFn.mockImplementation(async () => new Response('', { status: 402 }));
     await expect(summarizer.summarize(article(4, 300), 'en', settings)).rejects.toMatchObject({ code: 'credits' });
     expect(fetchFn).toHaveBeenCalledTimes(1);
   });
 
-  it('can be cancelled', async () => {
+  it('can be cancelled without stopping another one', async () => {
     fetchFn.mockImplementation((_, init) => new Promise((_r, reject) => init!.signal!.addEventListener('abort', () => reject(init!.signal!.reason))));
     const run = summarizer.summarize(article(4, 300), 'en', settings);
     const failed = expect(run).rejects.toMatchObject({ code: 'cancelled' });
     await vi.waitFor(() => expect(fetchFn).toHaveBeenCalled());
-    summarizer.cancel();
+    const other = summarizer.summarize(article(4, 300), 'en', online({ summaryLang: 'fr' }));
+    await vi.waitFor(() => expect(fetchFn).toHaveBeenCalledTimes(2));
+    const key = (langs: Settings) => summaryCacheKey(planSummary(article(4, 300), 1).hash, outputLangs(langs, 'en'), 'openrouter', 'test/summary');
+    summarizer.cancel(key(settings));
     await failed;
+    expect(fetchFn.mock.calls.map(([, init]) => init!.signal!.aborted)).toEqual([true, false]);
+    summarizer.cancel(key(online({ summaryLang: 'fr' })));
+    await expect(other).rejects.toMatchObject({ code: 'cancelled' });
   });
 
   it('never calls out while online mode is off', async () => {
