@@ -1,0 +1,16 @@
+name: Label
+
+# Tells the gate that a label was taken off, such as "hold". It has no rights and does nothing itself:
+# the gate starts when it ends, from the default branch. GitHub blocks pull_request_target in public repositories.
+on:
+  pull_request:
+    types: [unlabeled]
+
+permissions: {}
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: 'true'
