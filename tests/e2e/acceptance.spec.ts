@@ -176,6 +176,21 @@ test('another provider: turned on by hand, its own key, its own address, a price
   ]);
 });
 
+test('a model list that arrives late does not bring the previous provider back', async ({ satir, openrouter }) => {
+  const listed = { id: 'test/word', supported_parameters: ['structured_outputs'], pricing: { prompt: '0.0000001', completion: '0.0000002' } };
+  openrouter.handler = () => ({ json: { data: [listed] }, delay: 700 });
+  await satir.useOpenRouter();
+  const options = (await satir.options('ai')).locator('section#ai');
+  await options.getByRole('button', { name: 'Model listesini getir' }).click();
+  await expect.poll(() => openrouter.requests.length).toBe(1);
+  await options.getByLabel('Sağlayıcı', { exact: true }).selectOption('gemini');
+  const online = async () => ((await (await satir.worker()).evaluate(() => chrome.storage.local.get('settings'))) as any).settings.online;
+  // The prices still reach the provider they belong to.
+  await expect.poll(async () => (await online()).models.openrouter.pricing).toEqual({ 'test/word': { prompt: 1e-7, completion: 2e-7 } });
+  expect(await online()).toMatchObject({ provider: 'gemini', enabled: false });
+  await expect(options.getByRole('checkbox', { name: 'Google Gemini kullan' })).not.toBeChecked();
+});
+
 test('tabs, route changes and late answers stay with their own document', async ({ satir, openrouter }) => {
   openrouter.handler = (body) => ({ ...lookupReply(body), delay: 1500 });
   await satir.useOpenRouter();

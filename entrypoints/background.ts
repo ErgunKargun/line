@@ -206,10 +206,8 @@ export default defineBackground(() => {
       case 'clear-cache':
         await store.clearCache();
         return true;
-      case 'load-models': {
-        const { provider } = (await loadSettings()).online;
-        return listModels(provider, await loadApiKey(provider));
-      }
+      case 'load-models':
+        return listModels(message.provider, await loadApiKey(message.provider));
       case 'summarize': {
         // Read again here: what is sent is what the page shows now, and it must equal what the user reviewed.
         const page = await toPage<ExtractReply>(message.tabId, { type: 'extract', scope: message.scope });
