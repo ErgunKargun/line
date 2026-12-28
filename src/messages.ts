@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Block } from './core/article';
 import type { ReaderSettings } from './core/settings';
+import type { SummaryDraft } from './core/summary';
 import type { CardModel, Quote } from './core/types';
 
 const id = z.string().min(1).max(100);
@@ -103,7 +104,7 @@ export interface ExtractReply {
 }
 
 /** Background → extension pages. */
-export type PanelEvent = { event: 'account' } | { event: 'words'; wordId: string | null } | { event: 'tab'; tabId: number } | { event: 'summary'; progress: { done: number; total: number } };
+export type PanelEvent = { event: 'account' } | { event: 'words'; wordId: string | null } | { event: 'tab'; tabId: number } | { event: 'summary'; contentHash: string; draft: SummaryDraft };
 
 /** The signed-in account without its session token. */
 export interface AccountState {

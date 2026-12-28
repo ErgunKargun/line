@@ -101,7 +101,7 @@ export interface CallOptions {
 export function lookupWord(r: LookupRequest, o: CallOptions): Promise<{ data: Lookup; usage: Usage | null }> {
   return chatJson(
     {
-      ...o, system: LOOKUP_PROMPT, user: lookupPayload(r), schemaName: 'satir_lookup', jsonSchema: lookupJsonSchema,
+      ...o, system: LOOKUP_PROMPT, user: JSON.stringify(lookupPayload(r)), schemaName: 'satir_lookup', jsonSchema: lookupJsonSchema,
       validate: (v) => validateLookup(v, r), maxTokens: 900, timeoutMs: 25_000,
     },
     o.fetchFn,

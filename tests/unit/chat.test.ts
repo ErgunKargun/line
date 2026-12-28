@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { isServiceOrigin, PROVIDER_IDS, PROVIDERS, type ProviderId } from '../../src/core/online-providers';
 import { modelsFor, parseSettings, settingsSchema } from '../../src/core/settings';
-import { chatJson, listModels, type ChatRequest } from '../../src/providers/chat';
+import { chatJson, chatStream, listModels, type JsonRequest, type StreamRequest } from '../../src/providers/chat';
 
 type Call = { url: string; headers: Record<string, string>; body: any };
 const calls: Call[] = [];
@@ -19,8 +19,8 @@ const claude = (stop_reason = 'end_turn') =>
   Response.json({ content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: '{"ok":true}' }], stop_reason, usage: { input_tokens: 100, output_tokens: 20 } });
 const refused = (message: string, status = 400) => Response.json({ error: { message } }, { status });
 const answer = (provider: ProviderId) => (provider === 'anthropic' ? claude() : openAi());
-const ask = (provider: ProviderId, patch: Partial<ChatRequest<{ ok: boolean }>> = {}): ChatRequest<{ ok: boolean }> => ({
-  provider, key: `key-of-${provider}`, model: 'some-model', system: 'Rules.', user: { selection: 'word' }, schemaName: 'test',
+const ask = (provider: ProviderId, patch: Partial<JsonRequest<{ ok: boolean }>> = {}): JsonRequest<{ ok: boolean }> => ({
+  provider, key: `key-of-${provider}`, model: 'some-model', system: 'Rules.', user: '{"selection":"word"}', schemaName: 'test',
   jsonSchema: { type: 'object', properties: { ok: { type: 'boolean' } } }, validate: (v) => ((v as any)?.ok === true ? { ok: true } : null),
   maxTokens: 900, timeoutMs: 1000, allowDataCollection: false, ...patch,
 });
@@ -175,5 +175,90 @@ describe('settings', () => {
     const { online } = parseSettings({ online: { provider: 'groq', models: { groq: { word: 'g' }, openai: { word: 'o' } } } });
     expect(modelsFor(online).word).toBe('g');
     expect(modelsFor({ ...online, provider: 'openai' }).word).toBe('o');
+  });
+});
+
+describe('streamed answers', () => {
+  const event = (value: unknown) => `data: ${typeof value === 'string' ? value : JSON.stringify(value)}\n\n`;
+  /** Sends the text in the given pieces, whatever the borders of the events are. */
+  const stream = (chunks: Array<string | Error>) =>
+    new Response(new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        const next = chunks.shift();
+        if (next instanceof Error) controller.error(next);
+        else if (next === undefined) controller.close();
+        else controller.enqueue(new TextEncoder().encode(next));
+      },
+    }));
+  const piece = (content: string | null, finish_reason: string | null = null) => event({ choices: [{ delta: { content }, finish_reason }] });
+  const listen = async (provider: ProviderId, chunks: Array<string | Error>, patch: Partial<StreamRequest> = {}) => {
+    const { schemaName: _n, jsonSchema: _s, validate: _v, ...request } = ask(provider);
+    let text = '';
+    const fetchFn = vi.fn<typeof fetch>(async (url, init) => {
+      calls.push({ url: url as string, headers: init!.headers as Record<string, string>, body: JSON.parse(init!.body as string) });
+      return stream(chunks);
+    });
+    const result = await chatStream({ ...request, ...patch }, (t) => (text += t), fetchFn).then((r) => ({ usage: r.usage, code: null }), (e) => ({ usage: e.usage, code: e.code }));
+    return { text, ...result };
+  };
+
+  it('puts events back together wherever the network cut them, and skips keep-alive comments', async () => {
+    const whole = `: OPENROUTER PROCESSING\n\n${piece('Kısa ')}${piece('özet.')}${piece(null, 'stop')}${event({ choices: [], usage: { prompt_tokens: 100, completion_tokens: 20, cost: 0.001 } })}${event('[DONE]')}`;
+    const bytes = [...whole];
+    expect(await listen('openrouter', bytes)).toEqual({ text: 'Kısa özet.', code: null, usage: { promptTokens: 100, completionTokens: 20, costUsd: 0.001 } });
+    expect(calls).toHaveLength(1);
+  });
+
+  it('asks for usage where it is not sent by itself, and for no thinking and no schema', async () => {
+    for (const provider of PROVIDER_IDS) await listen(provider, [piece('x', 'stop')]);
+    for (const { body, url } of calls) {
+      expect(body.stream).toBe(true);
+      expect(body).not.toHaveProperty('response_format');
+      const own = /openrouter|anthropic/.test(url);
+      expect(body.stream_options).toEqual(own ? undefined : { include_usage: true });
+    }
+    expect(calls.find((c) => c.url.includes('anthropic'))!.body).toMatchObject({ thinking: { type: 'disabled' } });
+    expect(calls.find((c) => c.url.includes('anthropic'))!.body).not.toHaveProperty('output_config');
+  });
+
+  it('reads the Anthropic events', async () => {
+    const chunks = [
+      event({ type: 'message_start', message: { usage: { input_tokens: 90, output_tokens: 1 } } }),
+      event({ type: 'content_block_delta', delta: { type: 'thinking_delta', thinking: 'hmm' } }),
+      event({ type: 'content_block_delta', delta: { type: 'text_delta', text: 'Özet.' } }),
+      event({ type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 12 } }),
+      event({ type: 'message_stop' }),
+    ];
+    expect(await listen('anthropic', chunks)).toEqual({ text: 'Özet.', code: null, usage: { promptTokens: 90, completionTokens: 12, costUsd: null } });
+  });
+
+  it('counts a broken answer from what was sent and received, so the budget still sees it', async () => {
+    const broken = await listen('openai', [piece('A sentence that arrived. '), new TypeError('network')]);
+    expect(broken).toMatchObject({ text: 'A sentence that arrived. ', code: 'provider_down' });
+    expect(broken.usage!.promptTokens).toBeGreaterThan(0);
+    expect(broken.usage!.completionTokens).toBeGreaterThan(0);
+    // Closed without an end marker, cut by the length limit, or an error inside the stream.
+    expect(await listen('openai', [piece('Half')])).toMatchObject({ code: 'provider_down' });
+    expect(await listen('openai', [piece('Half', 'length')])).toMatchObject({ code: 'invalid_schema' });
+    expect(await listen('openrouter', [piece('Half'), event({ error: { code: 502 }, choices: [{ delta: { content: '' }, finish_reason: 'error' }] })])).toMatchObject({ code: 'provider_down' });
+    expect(calls).toHaveLength(4);
+  });
+
+  it('gives up on silence, not on a long answer', async () => {
+    const slow = (ms: number, n: number) => {
+      const chunks = [...Array.from({ length: n }, (_, i) => piece(`${i}`)), piece(null, 'stop')];
+      return new Response(new ReadableStream<Uint8Array>({
+        async pull(controller) {
+          await new Promise((r) => setTimeout(r, ms));
+          const next = chunks.shift();
+          if (next) controller.enqueue(new TextEncoder().encode(next));
+          else controller.close();
+        },
+      }));
+    };
+    const { schemaName: _n, jsonSchema: _s, validate: _v, ...request } = ask('openai', { timeoutMs: 120 });
+    const honours = (response: Response) => async (_: unknown, init?: RequestInit) => new Response(response.body!.pipeThrough(new TransformStream(), { signal: init!.signal! }));
+    await expect(chatStream(request, () => undefined, honours(slow(30, 8)))).resolves.toBeTruthy();
+    await expect(chatStream(request, () => undefined, honours(slow(400, 2)))).rejects.toMatchObject({ code: 'timeout', maybeBilled: true });
   });
 });

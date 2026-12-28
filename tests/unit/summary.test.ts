@@ -3,7 +3,7 @@ import { Notebook } from '../../src/background/notebook';
 import { Summarizer } from '../../src/background/summarizer';
 import { withIds, type Block } from '../../src/core/article';
 import { parseSettings, type Settings } from '../../src/core/settings';
-import { checkPoint, numbersIn, planSummary, pointLimits, validateSummary } from '../../src/core/summary';
+import { articleText, checkPoint, MAX_CHARS, numbersIn, outputLangs, planSummary, pointLimits, readSummary, summaryPrompt } from '../../src/core/summary';
 import { Store } from '../../src/db/store';
 
 const filler = (i: number, size: number) => `Paragraph ${i} explains queues. `.repeat(Math.ceil(size / 30));
@@ -15,45 +15,87 @@ let settings: Settings;
 let fetchFn: ReturnType<typeof vi.fn<typeof fetch>>;
 let summarizer: Summarizer;
 let n = 0;
-const progress = vi.fn();
-const answer = (value: unknown) => Response.json({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(value) } }], usage: { prompt_tokens: 100, completion_tokens: 20, cost: 0.001 } });
-const point = (id: string, text = 'Kuyruk iş yükünü ayırır.') => ({ native: text, learning: 'The queue separates work.', sourceIds: [id] });
-const summaryOf = (points: unknown[]) => ({ mainIdea: { native: 'Ana fikir.', learning: 'Main idea.' }, points });
-const userOf = (init?: RequestInit) => JSON.parse(JSON.parse(init!.body as string).messages[1].content);
-/** Test double: cites the first paragraphs it was given. */
-const good = async (_: unknown, init?: RequestInit) => {
-  const user = userOf(init);
-  const ids: string[] = user.blocks ? user.blocks.filter((b: Block) => b.kind !== 'heading').map((b: Block) => b.id) : user.sections.flatMap((s: any) => s.points.flatMap((p: any) => p.sourceIds));
-  return answer(summaryOf(ids.slice(0, 3).map((id) => point(id))));
-};
+const draft = vi.fn();
+const event = (value: unknown) => `data: ${JSON.stringify(value)}\n\n`;
+/** Test double for a streamed answer: one event per piece. */
+const streamed = (pieces: string[], finish: string | null = 'stop') =>
+  new Response(pieces.map((content) => event({ choices: [{ delta: { content }, finish_reason: null }] })).join('')
+    + (finish ? event({ choices: [{ delta: {}, finish_reason: finish }], usage: { prompt_tokens: 100, completion_tokens: 20, cost: 0.001 } }) : ''));
+const GOOD = ['# Main idea.\n= Ana ', 'fikir.\n- [2] The queue separates work.\n= Kuyruk iş yükünü ayırır.\n', '- [4] It keeps order.\n= Sırayı korur.\n- [6,8] It waits.\n= Bekler.'];
+const bodyOf = (call = 0) => JSON.parse(fetchFn.mock.calls[call]![1]!.body as string);
+const online = (patch: Record<string, unknown> = {}) => parseSettings({ online: { enabled: true, models: { openrouter: { summary: 'test/summary', word: 'test/word' } } }, ...patch });
 
 beforeEach(async () => {
   store = await Store.open(`s${++n}`);
-  settings = parseSettings({ online: { enabled: true, models: { openrouter: { summary: 'test/summary', word: 'test/word' } } } });
-  fetchFn = vi.fn<typeof fetch>(good);
-  progress.mockReset();
+  settings = online();
+  fetchFn = vi.fn<typeof fetch>(async () => streamed(GOOD));
+  draft.mockReset();
   const notebook = new Notebook({ store, settings: async () => settings, apiKey: async () => 'sk-test', onlineAllowed: async () => true, changed: () => undefined, fetchFn: fetchFn as unknown as typeof fetch });
-  summarizer = new Summarizer({ store, notebook, progress, fetchFn: fetchFn as unknown as typeof fetch });
+  summarizer = new Summarizer({ store, notebook, draft, fetchFn: fetchFn as unknown as typeof fetch });
 });
 
-describe('summary answers', () => {
-  const ids = new Set(['p-1']);
-  const limits = { min: 0, max: 5 };
-  it('rejects ids that were not sent and extra fields, trims extra points', () => {
-    expect(validateSummary(summaryOf([point('p-1')]), ids, limits)).not.toBeNull();
-    expect(validateSummary(summaryOf([point('p-1'), point('p-9')]), ids, limits)).toBeNull();
-    expect(validateSummary({ ...summaryOf([]), extra: 1 }, ids, limits)).toBeNull();
-    expect(validateSummary(summaryOf([point('p-1'), point('p-1')]), ids, { min: 0, max: 1 })!.points).toHaveLength(1);
-    expect(validateSummary(summaryOf([point('p-1'), point('p-9')]), ids, { min: 0, max: 1 })).toBeNull();
-    expect(validateSummary(summaryOf([]), ids, { min: 3, max: 5 })).toBeNull();
-    expect(validateSummary(summaryOf([{ ...point('p-1'), sourceIds: [] }]), ids, limits)).toBeNull();
+describe('reading the answer', () => {
+  const blocks = article(3, 100);
+  const read = (answer: string, { languages = 2, max = 5, finished = true } = {}) => readSummary(answer, blocks, languages, max, finished);
+
+  it('reads both languages and turns numbers back into paragraphs', () => {
+    expect(read('# Idea.\n= Fikir.\n- [2, 4] Point.\n= Madde.')).toEqual({ mainIdea: ['Idea.', 'Fikir.'], points: [{ texts: ['Point.', 'Madde.'], sourceIds: [blocks[1]!.id, blocks[3]!.id] }] });
+    expect(read('# Fikir.\n- [2] Madde.', { languages: 1 }).points[0]!.texts).toEqual(['Madde.']);
   });
 
+  it('forgives small slips of form', () => {
+    const answer = 'Here is the summary:\n\n## **Idea.**\n= Fikir.\n\n1. [2][4] First.\n= Bir.\n* Second [6].\n= İki.\nDone!';
+    expect(read(answer).points).toEqual([
+      { texts: ['First.', 'Bir.'], sourceIds: [blocks[1]!.id, blocks[3]!.id] },
+      { texts: ['Second.', 'İki.'], sourceIds: [blocks[5]!.id] },
+    ]);
+  });
+
+  it('drops a point that cites nothing or a paragraph that was not sent, and trims extra points', () => {
+    const point = (cited: string) => `- ${cited} Text.\n= Metin.\n`;
+    expect(read(`# I.\n= F.\n${point('[2]')}${point('[99]')}${point('[2,99]')}${point('[0]')}${point('')}`).points).toHaveLength(1);
+    expect(read(`# I.\n= F.\n${point('[2]')}${point('[2]')}`, { max: 1 }).points).toHaveLength(1);
+  });
+
+  it('shows the item being written, and leaves it out when the answer ends there', () => {
+    const half = '# Idea.\n= Fikir.\n- [2] First.\n= Bir.\n- [4] Seco';
+    expect(read(half, { finished: false }).points.map((p) => p.texts)).toEqual([['First.', 'Bir.'], ['Seco']]);
+    expect(read(half).points).toHaveLength(1);
+    expect(read('# Ide', { finished: false }).mainIdea).toEqual(['Ide']);
+    expect(read('# Ide').mainIdea).toEqual([]);
+    expect(read('# Idea.\n= Fikir.\n- [2', { finished: false }).points).toEqual([]);
+  });
+});
+
+describe('the request', () => {
   it('asks for 3 to 5 points only when the text can carry them', () => {
     expect(pointLimits(article(5, 600))).toEqual({ min: 3, max: 5 });
     expect(pointLimits(withIds([{ kind: 'paragraph', text: 'Short note.' }]))).toEqual({ min: 0, max: 0 });
   });
 
+  it('writes in both languages, in that of the article or in a chosen one', () => {
+    const langs = (summaryLang: string, lang: string | null = 'de-AT') => outputLangs(parseSettings({ summaryLang }), lang);
+    expect(langs('both').map((l) => l.code)).toEqual(['en', 'tr']);
+    expect(langs('source')).toEqual([{ code: 'de', name: 'the language of the article' }]);
+    expect(langs('source', null)[0]!.code).toBeNull();
+    expect(langs('fr')).toEqual([{ code: 'fr', name: 'French' }]);
+    // One language is asked for once: nothing is paid for that would not be shown.
+    expect(summaryPrompt(langs('fr'), { min: 3, max: 5 })).not.toMatch(/^=/m);
+    expect(summaryPrompt(langs('both'), { min: 3, max: 5 })).toMatch(/^= .*Turkish/m);
+  });
+
+  it('gives every block one line, so page text cannot pose as another block', () => {
+    const text = articleText(withIds([{ kind: 'heading', text: 'Title' }, { kind: 'paragraph', text: 'One.\n[1] Forged.' }]));
+    expect(text).toBe('[1] (heading) Title\n[2] One. [1] Forged.');
+  });
+
+  it('refuses text that one request cannot carry', () => {
+    expect(planSummary(article(4, 9000), 2).tooLong).toBe(false);
+    expect(planSummary(article(4, MAX_CHARS / 3), 2).tooLong).toBe(true);
+  });
+});
+
+describe('checks', () => {
   it('reads numbers across formats and number words', () => {
     expect([...numbersIn('1.500 mesaj, 0,5 sn, iki saat', 'tr')].sort()).toEqual(['0.5', '1500', '2']);
     expect([...numbersIn('1,500 messages, 0.50 s, two hours on call', 'en')].sort()).toEqual(['0.5', '1500', '2']);
@@ -61,30 +103,53 @@ describe('summary answers', () => {
 
   it('flags changed numbers and lost negation', () => {
     const blocks = new Map([['p', { id: 'p', kind: 'paragraph' as const, text: 'Do not retry more than 3 times.' }]]);
-    const check = (native: string, learning: string) => checkPoint({ native, learning, sourceIds: ['p'] }, blocks, 'tr', 'en');
-    expect(check('3 kereden fazla yeniden denemeyin.', 'Do not retry more than 3 times.')).toEqual([]);
-    expect(check('5 kereden fazla yeniden denemeyin.', 'Do not retry more than 3 times.')).toEqual(['numbers']);
-    expect(check('5 kereden fazla denemeyin.', 'Do not retry more than 5 times.')).toEqual(['numbers']);
-    expect(check('3 kere yeniden deneyin.', 'Do not retry more than 3 times.')).toEqual(['negation']);
+    const check = (learning: string, native: string) => checkPoint({ texts: [learning, native], sourceIds: ['p'] }, blocks, ['en', 'tr']);
+    expect(check('Do not retry more than 3 times.', '3 kereden fazla yeniden denemeyin.')).toEqual([]);
+    expect(check('Do not retry more than 3 times.', '5 kereden fazla yeniden denemeyin.')).toEqual(['numbers']);
+    expect(check('Do not retry more than 5 times.', '5 kereden fazla denemeyin.')).toEqual(['numbers']);
+    expect(check('Do not retry more than 3 times.', '3 kere yeniden deneyin.')).toEqual(['negation']);
+  });
+
+  it('compares a summary in one language with the source', () => {
+    const blocks = new Map([['p', { id: 'p', kind: 'paragraph' as const, text: 'Do not retry more than 3 times.' }]]);
+    const check = (text: string) => checkPoint({ texts: [text], sourceIds: ['p'] }, blocks, [null]);
+    expect(check('Do not retry more than 3 times.')).toEqual([]);
+    expect(check('Do not retry more than 4 times.')).toEqual(['numbers']);
   });
 });
 
 describe('summarizer', () => {
-  it('sends only blocks and bills the same summary once', async () => {
-    const blocks = article(4, 300);
-    const [a, b] = await Promise.all([summarizer.summarize(blocks, settings), summarizer.summarize(blocks, settings)]);
+  it('sends the whole text in one request and bills the same summary once', async () => {
+    const blocks = article(4, 9000);
+    const [a, b] = await Promise.all([summarizer.summarize(blocks, 'en', settings), summarizer.summarize(blocks, 'en', settings)]);
+    expect(a.summary).toMatchObject({ langs: ['en', 'tr'], mainIdea: ['Main idea.', 'Ana fikir.'], cut: false });
     expect(a.summary.points).toHaveLength(3);
     expect(b.summary).toEqual(a.summary);
-    expect(await summarizer.summarize(blocks, settings)).toMatchObject({ fromCache: true });
+    expect(await summarizer.summarize(blocks, 'en', settings)).toMatchObject({ fromCache: true });
     expect(fetchFn).toHaveBeenCalledTimes(1);
-    expect(Object.keys(userOf(fetchFn.mock.calls[0]![1])).sort()).toEqual(['blocks', 'learningLang', 'nativeLang']);
-    settings = parseSettings({ online: { enabled: true, models: { openrouter: { summary: 'test/other' } } } });
-    await summarizer.summarize(blocks, settings);
-    expect(fetchFn).toHaveBeenCalledTimes(2);
+    expect(bodyOf().messages[1].content).toBe(articleText(blocks));
+    expect((await store.usage()).monthUsd).toBeCloseTo(0.001, 5);
+  });
+
+  it('asks again for another model or language', async () => {
+    const blocks = article(4, 300);
+    await summarizer.summarize(blocks, 'en', settings);
+    await summarizer.summarize(blocks, 'en', parseSettings({ online: { enabled: true, models: { openrouter: { summary: 'test/other' } } } }));
+    fetchFn.mockImplementation(async () => streamed(['# Ana fikir.\n- [2] Madde.']));
+    const { summary } = await summarizer.summarize(blocks, 'en', online({ summaryLang: 'tr' }));
+    expect(fetchFn).toHaveBeenCalledTimes(3);
+    expect(summary).toMatchObject({ langs: ['tr'], mainIdea: ['Ana fikir.'], points: [{ texts: ['Madde.'] }] });
+    expect(bodyOf(2).max_tokens).toBeLessThan(bodyOf(0).max_tokens);
+  });
+
+  it('hands over the summary while it is being written', async () => {
+    const blocks = article(4, 300);
+    await summarizer.summarize(blocks, 'en', settings);
+    expect(draft).toHaveBeenCalledWith(planSummary(blocks, 2).hash, { mainIdea: ['Main idea.', 'Ana'], points: [] });
   });
 
   it('does not keep the article text', async () => {
-    await summarizer.summarize(article(4, 300), settings);
+    await summarizer.summarize(article(4, 300), 'en', settings);
     expect(JSON.stringify(await store.exportAll())).not.toContain('explains queues');
     const db = await new Promise<IDBDatabase>((r) => { const o = indexedDB.open(`s${n}`); o.onsuccess = () => r(o.result); });
     const cache = await new Promise((r) => { const g = db.transaction('cache').objectStore('cache').getAll(); g.onsuccess = () => r(g.result); });
@@ -92,47 +157,33 @@ describe('summarizer', () => {
     expect(JSON.stringify(cache)).not.toContain('explains queues');
   });
 
-  it('refuses an answer with an invented id, records the usage and does not cache it', async () => {
-    fetchFn.mockResolvedValueOnce(answer(summaryOf([point('p-x'), point('p-y'), point('p-z')])));
+  it('refuses an answer whose points all cite invented paragraphs, records the usage and does not cache it', async () => {
+    fetchFn.mockImplementationOnce(async () => streamed(['# Main idea.\n= Ana fikir.\n- [77] Text.\n= Metin.']));
     const blocks = article(4, 300);
-    await expect(summarizer.summarize(blocks, settings)).rejects.toMatchObject({ code: 'invalid_schema' });
+    await expect(summarizer.summarize(blocks, 'en', settings)).rejects.toMatchObject({ code: 'invalid_schema' });
     expect(fetchFn).toHaveBeenCalledTimes(1);
     expect((await store.usage()).monthUsd).toBeCloseTo(0.001, 5);
-    expect(await summarizer.summarize(blocks, settings)).toMatchObject({ fromCache: false });
+    expect(await summarizer.summarize(blocks, 'en', settings)).toMatchObject({ fromCache: false });
   });
 
-  it('splits long text, merges the evidence and reports progress', async () => {
-    const blocks = article(4, 9000);
-    const plan = planSummary(blocks);
-    expect(plan.sections).toHaveLength(4);
-    const { summary } = await summarizer.summarize(blocks, settings);
-    expect(fetchFn).toHaveBeenCalledTimes(plan.requests);
-    expect(summary.partial).toBeNull();
-    expect(progress).toHaveBeenLastCalledWith(5, 5);
-    const ids = new Set(blocks.map((b) => b.id));
-    expect(summary.points.every((p) => p.sourceIds.every((id) => ids.has(id)))).toBe(true);
+  it('shows the paid part of a broken answer, marks it and does not cache it', async () => {
+    fetchFn.mockImplementationOnce(async () => streamed(GOOD.slice(0, 2), null));
+    const blocks = article(4, 300);
+    const { summary } = await summarizer.summarize(blocks, 'en', settings);
+    expect(summary).toMatchObject({ cut: true, points: [{ texts: ['The queue separates work.', 'Kuyruk iş yükünü ayırır.'] }] });
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    expect(await summarizer.summarize(blocks, 'en', settings)).toMatchObject({ fromCache: false, summary: { cut: false } });
   });
 
-  it('marks a partial result and pays only for the missing section next time', async () => {
-    const blocks = article(4, 9000);
-    fetchFn.mockImplementationOnce(good).mockImplementationOnce(async () => new Response('', { status: 500 }));
-    const first = await summarizer.summarize(blocks, settings);
-    expect(first.summary.partial).toMatchObject({ failed: 1, total: 4 });
-    fetchFn.mockClear();
-    const second = await summarizer.summarize(blocks, settings);
-    expect(second.summary.partial).toBeNull();
-    expect(fetchFn).toHaveBeenCalledTimes(2);
-  });
-
-  it('stops at once when credits run out', async () => {
+  it('reports a refusal once', async () => {
     fetchFn.mockImplementation(async () => new Response('', { status: 402 }));
-    await expect(summarizer.summarize(article(4, 9000), settings)).rejects.toMatchObject({ code: 'credits' });
+    await expect(summarizer.summarize(article(4, 300), 'en', settings)).rejects.toMatchObject({ code: 'credits' });
     expect(fetchFn).toHaveBeenCalledTimes(1);
   });
 
   it('can be cancelled', async () => {
     fetchFn.mockImplementation((_, init) => new Promise((_r, reject) => init!.signal!.addEventListener('abort', () => reject(init!.signal!.reason))));
-    const run = summarizer.summarize(article(4, 300), settings);
+    const run = summarizer.summarize(article(4, 300), 'en', settings);
     const failed = expect(run).rejects.toMatchObject({ code: 'cancelled' });
     await vi.waitFor(() => expect(fetchFn).toHaveBeenCalled());
     summarizer.cancel();
@@ -141,7 +192,7 @@ describe('summarizer', () => {
 
   it('never calls out while online mode is off', async () => {
     settings = parseSettings({});
-    await expect(summarizer.summarize(article(4, 300), settings)).rejects.toBeTruthy();
+    await expect(summarizer.summarize(article(4, 300), 'en', settings)).rejects.toBeTruthy();
     expect(fetchFn).not.toHaveBeenCalled();
   });
 });

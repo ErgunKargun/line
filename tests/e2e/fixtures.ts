@@ -13,7 +13,7 @@ export const SITE = 'http://127.0.0.1:4173';
 const SERVER_HOST = new URL(SERVER).host;
 const BUILD = new URL('../../.output/chrome-mv3', import.meta.url).pathname;
 
-type Handler = (body: any, n: number) => { status?: number; headers?: Record<string, string>; json?: unknown; delay?: number; drop?: boolean };
+type Handler = (body: any, n: number) => { status?: number; headers?: Record<string, string>; json?: unknown; stream?: string[]; pause?: number; delay?: number; drop?: boolean };
 
 /** Local stand-in for the sync server: signs in at once and keeps one notebook in memory. */
 export class FakeAccountServer {
@@ -68,18 +68,22 @@ export const claudeLookupReply = (body: any) => ({
   json: { content: [{ type: 'text', text: lookupReply({ messages: [null, body.messages[0]] }).json.choices[0]!.message.content }], stop_reason: 'end_turn', usage: { input_tokens: 100, output_tokens: 50 } },
 });
 
+/** A streamed chat answer in the given pieces, with a pause between them. */
+export const streamReply = (pieces: string[], pause = 0, usage = { prompt_tokens: 100, completion_tokens: 50, cost: 0.0002 }) => ({
+  stream: [...pieces.map((content) => ({ choices: [{ delta: { content }, finish_reason: null }] })), { choices: [{ delta: {}, finish_reason: 'stop' }], usage }].map((x) => `data: ${JSON.stringify(x)}\n\n`),
+  pause,
+});
+
 /** Local fake answer: cites the first paragraphs that were sent. Test data, not a model answer. */
-export const summaryReply = (body: any, cite?: string[]) => {
-  const { blocks } = JSON.parse(body.messages[1].content);
-  const ids: string[] = cite ?? blocks.filter((b: any) => b.kind === 'paragraph').map((b: any) => b.id);
-  return chatReply({
-    mainIdea: { native: 'Kuyruk, ani yükü yumuşatır.', learning: 'A queue smooths sudden load.' },
-    points: [
-      { native: 'Tüketiciler hatalı mesajı 3 kez yeniden dener.', learning: 'Consumers retry a failed message 3 times.', sourceIds: [ids[2] ?? ids[0]] },
-      { native: 'Saniyede en fazla 500 mesaj işlenir.', learning: 'At most 500 messages are processed per second.', sourceIds: [ids[1] ?? ids[0]] },
-      { native: 'Kurallar kuyruğu 1.500 mesajın altında tuttu.', learning: 'The rules kept the queue below 1,800 messages.', sourceIds: [ids[3] ?? ids[0]] },
-    ],
-  });
+export const summaryReply = (body: any, cite?: number[]) => {
+  const blocks: string[] = body.messages[1].content.split('\n');
+  const ids = cite ?? blocks.flatMap((line, i) => (line.includes('] (heading) ') ? [] : [i + 1]));
+  return streamReply([
+    '# A queue smooths sudden load.\n= Kuyruk, ani yükü yumuşatır.\n',
+    `- [${ids[2] ?? ids[0]}] Consumers retry a failed message 3 times.\n= Tüketiciler hatalı mesajı 3 kez yeniden dener.\n`,
+    `- [${ids[1] ?? ids[0]}] At most 500 messages are processed per second.\n= Saniyede en fazla 500 mesaj işlenir.\n`,
+    `- [${ids[3] ?? ids[0]}] The rules kept the queue below 1,800 messages.\n= Kurallar kuyruğu 1.500 mesajın altında tuttu.\n`,
+  ]);
 };
 
 export interface CardInfo {
@@ -348,7 +352,16 @@ export const test = base.extend<Options & { openrouter: FakeOpenRouter; satir: S
         }
         fake.requests.push({ host: req.headers.host!, path: req.url!, auth: req.headers.authorization ?? (req.headers['x-api-key'] as string | undefined), body });
         const reply = fake.handler(body, fake.requests.length);
-        setTimeout(() => {
+        setTimeout(async () => {
+          if (reply.stream) {
+            res.writeHead(200, { 'content-type': 'text/event-stream', ...cors });
+            for (const [i, piece] of reply.stream.entries()) {
+              if (i) await new Promise((r) => setTimeout(r, reply.pause ?? 0));
+              res.write(piece);
+            }
+            // With `drop` the connection breaks instead of ending.
+            return reply.drop ? setTimeout(() => req.socket.destroy(), 100) : res.end();
+          }
           if (reply.drop) return req.socket.destroy();
           res.writeHead(reply.status ?? 200, { 'content-type': 'application/json', ...cors, ...reply.headers }).end(JSON.stringify(reply.json ?? {}));
         }, reply.delay ?? 0);
