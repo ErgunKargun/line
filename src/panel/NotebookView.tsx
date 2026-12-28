@@ -2,7 +2,9 @@ import { useDeferredValue, useMemo, useState } from 'react';
 import { filterEntries, NO_FILTERS, type Filters } from '../core/filter';
 import { languageName } from '../core/languages';
 import { useNow } from '../ui/hooks';
+import { Icon } from '../ui/Icon';
 import type { ViewProps } from './ArticleView';
+import { Sample } from './Sample';
 import { WordRow } from './WordRow';
 
 const PAGE = 60;
@@ -23,6 +25,7 @@ export function NotebookView(props: ViewProps) {
   if (!entries.length) {
     return (
       <section className="empty">
+        <Sample />
         <h2>{t('notebook_empty_title')}</h2>
         <p>{t('notebook_empty_body')}</p>
       </section>
@@ -32,9 +35,11 @@ export function NotebookView(props: ViewProps) {
   return (
     <>
       <div className="search">
+        <Icon name="search" />
         <input type="search" value={filters.query} placeholder={t('search')} aria-label={t('search')} onChange={(e) => change({ query: e.target.value })} />
+        <p className="count" role="status">{t('words_count', { n: found.length })}</p>
         <details open={narrowed || undefined}>
-          <summary>{t('filters')}</summary>
+          <summary>{t('filters')}<Icon name="down" /></summary>
           <div className="filters">
             <label>{t('filter_language')}
               <select value={filters.lang} onChange={(e) => change({ lang: e.target.value })}>
@@ -66,7 +71,6 @@ export function NotebookView(props: ViewProps) {
             </label>
           </div>
         </details>
-        <p className="count" role="status">{t('words_count', { n: found.length })}</p>
       </div>
       {found.length ? (
         <>

@@ -6,3 +6,4 @@ public/dictionary/
 test-results/
 playwright-report/
 *.log
+.impeccable/

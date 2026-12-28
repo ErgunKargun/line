@@ -8,7 +8,7 @@ test('double-click saves, shows the card, feeds the panel, scrolls back', async 
   await doubleClick(page, '#lead', 'jitter');
   await expect.poll(() => satir.cardText(page)).toContain('Yeniden deneme süresine eklenen küçük, rastgele değişim.');
   const text = await satir.cardText(page);
-  expect(text).toContain('jitter · noun · distributed systems');
+  expect(text).toContain('jitter noun · distributed systems');
   expect(text).toContain('A small random change in the delay before a retry, so clients do not all retry at once.');
   expect(text).toContain('Bu cümlede');
   expect(text).toContain('İstemcilerin aynı anda tekrar istek göndermesini önlemeye yardım eder.');
@@ -20,7 +20,12 @@ test('double-click saves, shows the card, feeds the panel, scrolls back', async 
   await expect(row).toHaveCount(1);
   await expect(row.locator('.word')).toHaveText('jitter');
   await expect(row.locator('.translation')).toContainText('Yeniden deneme süresine');
-  await expect(row.locator('.definition')).toContainText('A small random change');
+  // The row reads on from the word; the definition waits in the details.
+  await expect(row.locator('.source')).toHaveText('jitter spreads retries over time.');
+  await row.locator('.row-more').click();
+  await expect(row.locator('.details')).toContainText('A small random change');
+  await row.locator('.row-more').click();
+  await expect(row.locator('.details')).toHaveCount(0);
 
   // Same card from the row, without any request.
   await row.locator('.row-main').hover();

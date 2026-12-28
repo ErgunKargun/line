@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { NotebookEntry } from '../../src/db/store';
 import { ARTICLE_LIMIT, articleWords, blankOut, buildQuestion, dueWords, questionsFor } from '../../src/cards/quiz';
 import { parseSettings } from '../../src/core/settings';
-import { DAY, schedule } from '../../src/core/srs';
+import { DAY, newReview, schedule, upcoming } from '../../src/core/srs';
 import { Notebook } from '../../src/background/notebook';
 import { Store } from '../../src/db/store';
 import { setShardLoader } from '../../src/providers/shards';
@@ -72,6 +72,19 @@ describe('questions', () => {
     expect(ordered.map((e: NotebookEntry) => e.word.lemma).slice(0, 3)).toEqual(['queue', 'throughput', 'backoff']);
     expect(questionsFor(ordered, docKey, settings, ARTICLE_LIMIT)).toHaveLength(5);
     expect(articleWords(await store.all(), 'other')).toEqual([]);
+  });
+});
+
+describe('upcoming reviews', () => {
+  const at = (day: number, hour: number) => new Date(2026, 0, day, hour).getTime();
+  const words = (...due: Array<number | null>) => due.map((dueAt) => ({ review: { ...newReview(), dueAt } }));
+
+  it('counts tomorrow by the calendar, not by 24 hours', () => {
+    expect(upcoming(words(at(5, 23), at(6, 0), at(6, 23), at(7, 0)), at(5, 22))).toEqual({ tomorrow: 2, week: 4 });
+  });
+
+  it('leaves out words that are due already, further than a week away or never reviewed', () => {
+    expect(upcoming(words(at(5, 22), at(4, 0), at(13, 0), null), at(5, 22))).toEqual({ tomorrow: 0, week: 0 });
   });
 });
 

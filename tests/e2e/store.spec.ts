@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import type { Page } from '@playwright/test';
 import { chatReply, doubleClick, expect, lookupReply, SITE, test, type Satir } from './fixtures';
@@ -12,11 +12,11 @@ const PAGE = { width: 880, height: 800 };
 const PANEL = { width: 399, height: 800 };
 
 /** Page and side panel next to each other, as Chrome shows them. */
-async function compose(page: Page, panel: Page, name: string): Promise<void> {
+async function compose(page: Page, panel: Page, name: string, rule = '#E6DDE1'): Promise<void> {
   mkdirSync(out!, { recursive: true });
   const left = await page.screenshot();
   const right = await panel.screenshot();
-  await sharp({ create: { width: 1280, height: 800, channels: 3, background: '#b9b4a8' } })
+  await sharp({ create: { width: 1280, height: 800, channels: 3, background: rule } })
     .composite([{ input: left, left: 0, top: 0 }, { input: right, left: 881, top: 0 }]).removeAlpha().png().toFile(`${out}/${name}.png`);
 }
 async function open(satir: Satir, path: string, theme: 'light' | 'dark'): Promise<Page> {
@@ -98,15 +98,19 @@ test('Turkish source, dark', async ({ satir }) => {
   await save(satir, page, '#kis', 'hasat', false);
   const panel = await satir.panel(page, PANEL);
   await expect(panel.locator('.row')).toHaveCount(3);
-  await compose(page, panel, '5-turkce');
+  await compose(page, panel, '5-turkce', '#3A3035');
 });
 
 test('small promo tile', async ({ context }) => {
   const page = await context.newPage();
   await page.setViewportSize({ width: 440, height: 280 });
-  await page.setContent(`<style>body{margin:0;width:440px;height:280px;background:#F8F5EE;color:#26241F;font-family:Georgia,'Liberation Serif',serif;display:flex;flex-direction:column;justify-content:center;padding-left:40px;box-sizing:border-box}
-    h1{margin:0 0 14px;font-size:58px;letter-spacing:-1px}p{margin:0;font-size:25px;line-height:1.45}b{font-weight:400;background:#f0dccf;border-bottom:3px solid #A0442C;padding:0 3px}</style>
-    <h1>Satır</h1><p>Okurken <b>kelimeyi</b> tanı,<br>defterine al, hatırla.</p>`);
+  const font = (name: string) => `url(data:font/woff2;base64,${readFileSync(new URL(`../../src/ui/font/${name}.woff2`, import.meta.url)).toString('base64')})`;
+  await page.setContent(`<style>@font-face{font-family:T;font-weight:200 800;src:${font('latin')}}@font-face{font-family:T;font-weight:200 800;src:${font('latin-ext')};unicode-range:U+100-24F}
+    body{margin:0;width:440px;height:280px;background:#fff;color:#1D161A;font-family:T,sans-serif;display:flex;flex-direction:column;justify-content:center;padding-left:40px;box-sizing:border-box}
+    h1{margin:0 0 22px;font-size:60px;line-height:1;letter-spacing:-.015em}small{display:block;font-size:28px;font-weight:600;letter-spacing:0;color:#9B1146}
+    p{margin:0;font-size:25px;line-height:1.5}b{text-decoration:underline 3px #9B1146;text-underline-offset:5px}</style>
+    <h1>Satır<small>line</small></h1><p>Okurken <b>kelimeyi</b> tanı,<br>defterine al, hatırla.</p>`);
+  await page.evaluate(() => document.fonts.ready);
   mkdirSync(out!, { recursive: true });
   await page.screenshot({ path: `${out}/tanitim-440x280.png` });
 });

@@ -5,7 +5,7 @@ test('stays silent until sign-in, then syncs in both directions', async ({ satir
   const panel = await satir.panel(page);
   await doubleClick(page, '#lead', 'jitter');
   await expect(panel.locator('.row')).toHaveCount(1);
-  const options = await satir.options();
+  const options = await satir.options('account');
   expect(account.requests).toHaveLength(0);
 
   await options.getByRole('button', { name: 'Google ile giriş yap' }).click();

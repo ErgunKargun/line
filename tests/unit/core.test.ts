@@ -134,7 +134,7 @@ describe('small things that break exports and pages', () => {
     };
     const ratio = (a: string, b: string) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
     for (const c of [LIGHT, DARK]) {
-      for (const bg of [c.paper, c.raised, c.accentSoft]) for (const fg of [c.ink, c.muted, c.accent]) expect(ratio(fg, bg), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+      for (const bg of [c.paper, c.quiet, c.accentSoft]) for (const fg of [c.ink, c.muted, c.accent, c.warn]) expect(ratio(fg, bg), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
       expect(ratio(c.onAccent, c.accent)).toBeGreaterThanOrEqual(4.5);
     }
   });

@@ -1,0 +1,18 @@
+/** Atkinson Hyperlegible Next, shipped in the package. Scripts it lacks fall back to the system font. */
+const NAME = 'Satir Text';
+export const FONT = `'${NAME}',system-ui,sans-serif`;
+
+const LATIN = 'U+20-7E,U+A0-AC,U+AE-B4,U+B6-FF,U+131,U+152-153,U+2C6,U+2DA,U+2DC,U+300-301,U+303-304,U+308,U+2009,U+2013-2014,U+2018-201A,U+201C-201E,U+2022,U+2026,U+2039-203A,U+2044,U+20AC,U+2122,U+2212,U+2215';
+const LATIN_EXT = 'U+100-107,U+10A-113,U+116-11B,U+11E-123,U+126-127,U+12A-12B,U+12E-130,U+132-133,U+136-137,U+139-13E,U+141-148,U+150-151,U+154-155,U+158-15B,U+15E-165,U+16A-16B,U+16E-17E,U+192,U+218-21B,U+237,U+2C7,U+2C9,U+2DD,U+1E80-1E85,U+1E9E,U+1EF2-1EF3,U+2020,U+20B9,U+2113';
+
+/** Registers the font with the document and returns the faces, so they can be taken back. */
+export function addFont(latin: string | BufferSource, latinExt: string | BufferSource): FontFace[] {
+  const face = (source: string | BufferSource, unicodeRange: string) => new FontFace(NAME, source, { weight: '200 800', unicodeRange, display: 'swap' });
+  const faces = [face(latin, LATIN), face(latinExt, LATIN_EXT)];
+  for (const f of faces) {
+    document.fonts.add(f);
+    // A font that fails to load leaves the system font in place; nothing else depends on it.
+    f.load().catch(() => undefined);
+  }
+  return faces;
+}

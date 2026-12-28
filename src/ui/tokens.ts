@@ -1,6 +1,12 @@
-/** Shared colours. Contrast of text pairs is ≥ 4.5:1 (checked in tests/unit/theme.test.ts). */
-export const LIGHT = { paper: '#F8F5EE', raised: '#FFFDF8', ink: '#26241F', muted: '#625D52', rule: '#DAD3C4', accent: '#A0442C', accentSoft: '#F0DFD3', onAccent: '#FFFDF8' };
-export const DARK = { paper: '#201E1A', raised: '#2A2823', ink: '#EDE8DC', muted: '#B0A898', rule: '#454138', accent: '#E8917A', accentSoft: '#47302A', onAccent: '#201E1A' };
+/** Shared colours. Contrast of text pairs is ≥ 4.5:1 (checked in tests/unit/core.test.ts). */
+export const LIGHT = {
+  paper: '#FFFFFF', quiet: '#F6F2F4', ink: '#1D161A', muted: '#64585E', rule: '#E6DDE1', accent: '#9B1146', accentSoft: '#FBE6EE', onAccent: '#FFFFFF', warn: '#8A4A00',
+  shadow: '0 10px 30px -8px rgb(60 10 30/.28),0 2px 6px rgb(60 10 30/.1)',
+};
+export const DARK: typeof LIGHT = {
+  paper: '#191517', quiet: '#231D20', ink: '#F3ECEF', muted: '#B5A6AD', rule: '#3A3035', accent: '#FF9DBD', accentSoft: '#47202F', onAccent: '#2A0815', warn: '#F0B266',
+  shadow: '0 12px 30px -6px rgb(0 0 0/.7)',
+};
 
 const vars = (c: typeof LIGHT): string => Object.entries(c).map(([k, v]) => `--${k}:${v}`).join(';');
 
