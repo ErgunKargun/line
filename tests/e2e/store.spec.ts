@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import type { Page } from '@playwright/test';
-import { chatReply, doubleClick, expect, lookupReply, SITE, test, type Satir } from './fixtures';
+import { doubleClick, expect, lookupReply, SITE, streamReply, test, type Satir } from './fixtures';
 
 /** Only runs on request: STORE=<folder> npx playwright test store. Builds the Chrome Web Store images from the real interface. */
 const out = process.env.STORE;
@@ -72,15 +72,17 @@ test('summary', async ({ satir, openrouter }) => {
   // A hand-written example answer about our own demo text; no model produced it.
   openrouter.handler = (body) => {
     if (body.model === 'test/word') return lookupReply(body);
-    const [a, b, c] = JSON.parse(body.messages[1].content).blocks.filter((x: any) => x.kind === 'paragraph').map((x: any) => x.id);
-    return chatReply({
-      mainIdea: { native: 'Bir köy, sevdiği fırıncıya zor bir kışta yardım eder; o da karşılığını ekmekle verir.', learning: 'A village helps its baker through a hard winter, and he repays them with bread.' },
-      points: [
-        { native: 'Fırıncı zor yıllarda bile pes etmedi; dedesinin 1921’de yaptığı fırını hâlâ yakıyor.', learning: 'The baker never gave up, and he still lights the oven his grandfather built in 1921.', sourceIds: [a] },
-        { native: 'Fırtına çatının yarısını uçurunca öğlene kadar otuz komşu yardıma geldi.', learning: 'When a storm tore off half the roof, thirty neighbours were helping by noon.', sourceIds: [b] },
-        { native: 'Fırıncı bir ay boyunca ekmek için kimseden para almadı.', learning: 'For a month, no one paid for bread.', sourceIds: [c] },
-      ],
-    });
+    const [a, b, c] = body.messages[1].content.split('\n').flatMap((line: string, i: number) => (line.includes('] (heading) ') ? [] : [i + 1]));
+    return streamReply([[
+      '# A village helps its baker through a hard winter, and he repays them with bread.',
+      '= Bir köy, sevdiği fırıncıya zor bir kışta yardım eder; o da karşılığını ekmekle verir.',
+      `- [${a}] The baker never gave up, and he still lights the oven his grandfather built in 1921.`,
+      '= Fırıncı zor yıllarda bile pes etmedi; dedesinin 1921’de yaptığı fırını hâlâ yakıyor.',
+      `- [${b}] When a storm tore off half the roof, thirty neighbours were helping by noon.`,
+      '= Fırtına çatının yarısını uçurunca öğlene kadar otuz komşu yardıma geldi.',
+      `- [${c}] For a month, no one paid for bread.`,
+      '= Fırıncı bir ay boyunca ekmek için kimseden para almadı.',
+    ].join('\n')]);
   };
   await satir.useOpenRouter({ summary: 'ornek/model' });
   const page = await open(satir, '/general.html', 'light');
@@ -88,7 +90,7 @@ test('summary', async ({ satir, openrouter }) => {
   await panel.getByRole('tab', { name: 'Özet' }).click();
   await panel.getByRole('button', { name: 'Yazının tamamını özetle' }).click();
   await panel.getByRole('button', { name: 'Gönder ve özetle' }).click();
-  await expect(panel.locator('.pair')).toHaveCount(3);
+  await expect(panel.locator('.summary')).toContainText('Yazının tamamının özeti');
   await panel.mouse.move(1, 1);
   await compose(page, panel, '4-ozet');
 });

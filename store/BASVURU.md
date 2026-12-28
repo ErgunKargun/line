@@ -29,7 +29,7 @@ Paneldeki alanlara sırayla kopyala. Panel: https://chrome.google.com/webstore/d
 > • Birden çok anlamı olan kelimelerde diğer anlamları da gösterir
 > • Yan panelde bu yazıdan kaydettiğin kelimeler ve bütün defterin
 > • "Hatırlıyor musun?": kelimeler kendi cümlesinde sorulur, tekrar tarihi buna göre belirlenir
-> • Yazının tamamının iki dilde özeti (isteğe bağlı, kendi yapay zekâ anahtarınla)
+> • Yazının tamamının özeti: iki dilde, yazının dilinde veya seçtiğin dilde (isteğe bağlı, kendi yapay zekâ anahtarınla)
 > • Chrome'un yerel modeliyle bilgisayarında özet (isteğe bağlı; uygun bilgisayar ister, Türkçe yazıları desteklemez)
 > • JSON yedeği ve CSV dışa aktarma
 >
@@ -50,7 +50,7 @@ Paneldeki alanlara sırayla kopyala. Panel: https://chrome.google.com/webstore/d
 > • Shows the other meanings when a word has several
 > • Side panel with the words from this article and your whole notebook
 > • Reviews words in their original sentence and sets the next date from your answer
-> • Summary of the whole article in two languages (optional, with your own AI provider key)
+> • Summary of the whole article in two languages, in its own language or in one you choose (optional, with your own AI provider key)
 > • Summary on your own computer with Chrome's local model (optional; needs a suitable computer, no Turkish articles)
 > • JSON backup and CSV export
 >

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { Block } from './core/article';
 import { PROVIDER_IDS } from './core/online-providers';
 import type { ReaderSettings } from './core/settings';
+import type { SummaryDraft } from './core/summary';
 import type { CardModel, Quote } from './core/types';
 
 const id = z.string().min(1).max(100);
@@ -55,7 +56,7 @@ export const panelRequest = z.discriminatedUnion('type', [
   z.object({ type: z.literal('clear-cache') }),
   z.object({ type: z.literal('load-models'), provider: z.enum(PROVIDER_IDS) }),
   z.object({ type: z.literal('summarize'), tabId: z.number().int(), scope: z.enum(['article', 'selection']), contentHash: z.string().max(64) }),
-  z.object({ type: z.literal('cancel-summary') }),
+  z.object({ type: z.literal('cancel-summary'), key: z.string().max(500) }),
   z.object({ type: z.enum(['account', 'sign-in', 'sync-now', 'sign-out', 'delete-account']) }),
 ]);
 export type PanelRequest = z.infer<typeof panelRequest>;
@@ -104,7 +105,7 @@ export interface ExtractReply {
 }
 
 /** Background → extension pages. */
-export type PanelEvent = { event: 'account' } | { event: 'words'; wordId: string | null } | { event: 'tab'; tabId: number } | { event: 'summary'; progress: { done: number; total: number } };
+export type PanelEvent = { event: 'account' } | { event: 'words'; wordId: string | null } | { event: 'tab'; tabId: number } | { event: 'summary'; key: string; draft: SummaryDraft };
 
 /** The signed-in account without its session token. */
 export interface AccountState {

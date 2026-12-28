@@ -37,7 +37,7 @@ export default defineBackground(() => {
     });
     // Before any new work: whatever was in flight belonged to a worker that no longer exists.
     void notebook.recover();
-    const summarizer = new Summarizer({ store, notebook, progress: (done, total) => tellPanels({ event: 'summary', progress: { done, total } }) });
+    const summarizer = new Summarizer({ store, notebook, draft: (key, draft) => tellPanels({ event: 'summary', key, draft }) });
     const syncer = new Syncer({
       store,
       settings: loadSettings,
@@ -212,10 +212,10 @@ export default defineBackground(() => {
         // Read again here: what is sent is what the page shows now, and it must equal what the user reviewed.
         const page = await toPage<ExtractReply>(message.tabId, { type: 'extract', scope: message.scope });
         if (!page || contentHash(page.blocks) !== message.contentHash) throw new Error('changed');
-        return summarizer.summarize(page.blocks, await loadSettings());
+        return summarizer.summarize(page.blocks, page.lang, await loadSettings());
       }
       case 'cancel-summary':
-        summarizer.cancel();
+        summarizer.cancel(message.key);
         return true;
       case 'account':
         return accountState();

@@ -13,7 +13,7 @@ const TABS = ['article', 'notebook', 'review', 'summary'] as const;
 type TabId = (typeof TABS)[number];
 
 export function Panel() {
-  const { settings, t } = useSettings();
+  const { settings, t, update } = useSettings();
   const active = useActiveTab();
   const { entries, failed } = useNotebook();
   const [tab, setTab] = useState<TabId>('article');
@@ -69,7 +69,7 @@ export function Panel() {
           : tab === 'article' ? <ArticleView {...common} entries={entries} />
           : tab === 'notebook' ? <NotebookView {...common} entries={entries} />
           : tab === 'review' ? <ReviewView {...common} entries={entries} />
-          : <SummaryView key={`${active.tabId}:${docKey}`} {...common} entries={entries} />}
+          : <SummaryView key={`${active.tabId}:${docKey}`} {...common} entries={entries} update={update} />}
       </main>
       {undo && <UndoBar item={undo} t={t} onDone={() => setUndo(null)} />}
     </div>

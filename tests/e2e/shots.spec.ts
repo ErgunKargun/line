@@ -82,7 +82,7 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(panel.getByRole('button', { name: 'Gönder ve özetle' })).toBeVisible();
       await panel.screenshot({ path: `${out}/summary0-${theme}-${width}.png` });
       await panel.getByRole('button', { name: 'Gönder ve özetle' }).click();
-      await expect(panel.locator('.pair')).toHaveCount(3);
+      await expect(panel.locator('.summary')).toContainText('Yazının tamamının özeti');
       await panel.screenshot({ path: `${out}/summary1-${theme}-${width}.png`, fullPage: true });
       expect(await panel.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await panel.close();

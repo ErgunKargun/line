@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contentHash, splitSections, withIds } from '../../src/core/article';
+import { contentHash, withIds } from '../../src/core/article';
 import { csvCell } from '../../src/core/csv';
 import { fold } from '../../src/core/filter';
 import { catalogs } from '../../src/core/i18n';
@@ -92,12 +92,6 @@ describe('article blocks', () => {
     expect(a[1]!.id).toBe(b[1]!.id);
     expect(new Set(a.map((x) => x.id)).size).toBe(3);
     expect(contentHash(a)).not.toBe(contentHash(b));
-  });
-  it('splits at section borders and loses nothing', () => {
-    const blocks = withIds([block('heading', 'A'), block('paragraph', 'x'.repeat(60)), block('heading', 'B'), block('paragraph', 'y'.repeat(60)), block('paragraph', 'z'.repeat(60))]);
-    const parts = splitSections(blocks, 100);
-    expect(parts.flat()).toEqual(blocks);
-    expect(parts.map((p) => p[0]!.text[0])).toEqual(['A', 'B', 'z']);
   });
 });
 

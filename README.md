@@ -99,9 +99,13 @@ Karta bakmak yanıt sayılmaz. Sekmenin altında zamanı gelen kelime sayısı g
 
 ## Özet
 
-**Özet** sekmesi yazının tamamını baştan sona özetler: bir ana fikir ve 3–5 önemli nokta, iki dilde. Kaydettiğin kelimelerle veya onların geçtiği paragrafla sınırlı değildir. Uzun yazıyı bölümlere ayırır, sonra tek özette birleştirir. İstersen yalnızca seçtiğin bölümü de özetletebilirsin.
+**Özet** sekmesi yazının tamamını baştan sona özetler: bir ana fikir ve 3–5 önemli nokta. Kaydettiğin kelimelerle veya onların geçtiği paragrafla sınırlı değildir. İstersen yalnızca seçtiğin bölümü de özetletebilirsin.
 
-İki dilde özet bir yapay zekâ sağlayıcısı ister ve yalnızca düğmeye basınca çalışır. Önce gönderilecek metni, istek sayısını, modeli ve tahmini tüketimi gösterir. Her madde kaynak paragrafa bağlıdır; yazıda olmayan bir paragrafa atıf yapan yanıt reddedilir. Sayı veya olumsuzluk iki dilde uyuşmazsa madde işaretlenir. Bu denetim basit bir ön kontroldür, çevirinin doğru olduğunu kanıtlamaz. Aynı yazı, dil çifti ve model için ikinci kez istek gitmez.
+- **Dil:** özet iki dilde (öğrendiğin dil ve altında ana dilin), yazının kendi dilinde veya seçtiğin tek bir dilde yazılır. Seçim hatırlanır.
+- **Akış:** özet yazılırken görünür. Bağlantı yarıda koparsa gelen bölüm kalır ve eksik olduğu yazılır.
+- **Tek istek:** yazı tek istekte gider; en fazla 120.000 karakter (yaklaşık 20.000 kelime). Daha uzunsa bir bölüm seçmen istenir. Aynı yazı, dil, sağlayıcı ve model için ikinci kez istek gitmez.
+
+Bu özet bir yapay zekâ sağlayıcısı ister ve yalnızca düğmeye basınca çalışır. Önce gönderilecek metni, modeli ve tahmini tüketimi gösterir. Her madde kaynak paragrafa bağlıdır; yazıda olmayan bir paragrafa atıf yapan madde gösterilmez. Sayılar kaynakla veya iki dil arasında uyuşmazsa ya da olumsuzluk iki dilde farklıysa madde işaretlenir. Bu denetim basit bir ön kontroldür, özetin doğru olduğunu kanıtlamaz.
 
 **Bu bilgisayarda özet.** Ayarlardan açarsan Chrome'un kendi modeli yazıyı bilgisayarında özetler. Anahtar ve ücret istemez, metin dışarı çıkmaz, özet kaydedilmez. Kapalı gelir. Özet yazının dilinde olur; hangi dillerin çalıştığını Chrome belirler, Türkçe yoktur. Maddeler kaynak paragrafa bağlanmaz ve doğruluk denetiminden geçmez; Chrome bu bilgiyi vermiyor. Model ilk kullanımda iner ve güçlü bir bilgisayar ister. Ayarlar bilgisayarın uygun olup olmadığını Chrome'a sorar ve gösterir; uygun değilse seçenek açılamaz. Yapay zekâ sağlayıcısına kendiliğinden geçilmez.
 

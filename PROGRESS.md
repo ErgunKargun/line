@@ -19,19 +19,20 @@ Yeni oturum buradan başlar. Son güncelleme: 28 Aralık 2026.
 | 0.4.0: Google ile giriş ve cihazlar arası eşitleme | Yazıldı; gerçek hesapla giriş çalıştı, iki cihaz denemesi bekliyor |
 | 0.5.0: "Satır arası" arayüzü (kart, panel, işaretler, ayarlar, simge) | Tamam |
 | 0.6.0: sekiz yapay zekâ sağlayıcısı, kendi anahtarınla | Tamam (yalnızca sahte sunucuyla denendi) |
+| 0.7.0: yazılırken görünen özet, dil seçimi | Tamam (yalnızca sahte sunucuyla denendi) |
 | Sunucuda özet | Sunucu tarafı hazır, eklentiye bağlanmadı |
 | Mağaza metinleri, görseller, gizlilik politikası | Hazır, gönderilmedi |
 
-## Son test sonuçları (sürüm 0.6.0)
+## Son test sonuçları (sürüm 0.7.0)
 
 Hepsi Linux'ta, Chromium 159 ve Node 22 ile çalıştı.
 
 | Paket | Sonuç |
 |---|---|
 | Kod kuralları (`npm run lint`) ve tip denetimi | Temiz |
-| Birim (`npm test`) | 227 / 227 |
+| Birim (`npm test`) | 243 / 243 |
 | Tarayıcı: ilk akış, kabul senaryoları | 27 / 27 |
-| Tarayıcı: genel metin, tekrar ve özet | 11 / 11 |
+| Tarayıcı: genel metin, tekrar ve özet | 13 / 13 |
 | Tarayıcı: izin ve gerçek yan panel | 2 / 2 |
 | Tarayıcı: giriş ve eşitleme | 1 / 1 |
 | Tarayıcı: performans | 1 / 1 |
@@ -78,6 +79,9 @@ Hepsi Linux'ta, Chromium 159 ve Node 22 ile çalıştı.
 - Sağlayıcı değişince özellik, yeni adrese daha önce izin verilmediyse kapanır; kullanıcı yeniden açar.
 - OpenRouter dışında ücret bildirilmediği için fiyatı bilinmeyen modele istek gitmez; yoksa aylık bütçe çalışmaz.
 - Modelin düşünme ayarını reddettiği istek (400, 404, 422) hiç çalışmadığı için daha az ayarla yeniden gönderilir. Başka hiçbir istek kendiliğinden tekrarlanmaz.
+- Özet JSON değil satır satır metin olarak istenir; böylece yazılırken okunabilir. Paragraflar kısa numaralarla gider, bu da token harcamasını azaltır.
+- Yazı bölünmeden tek istekte gider: birleştirme isteği ücreti artırıyor ve akışı engelliyordu.
+- Yarıda kesilen özet gösterilir ama önbelleğe alınmaz; tüketimi gelen metinden tahmin edilip bütçeye yazılır.
 - Kayıtlardaki `openrouter` kaynağı bütün sağlayıcıları anlatır; eski sürümler ve yedekler bu değeri tanıdığı için değişmedi.
 - İnceleme döngüsü (`review-gate.yml`): Codex inceler, `agent-workflow` birleştirir. Tanımadığı yanıtta birleştirmez, bekler.
 - Eşitleme, her kelimenin son eşitlenen halinin özetini, notunu ve anlam seçimlerini tutar; farkı ve hangi yanın neyi değiştirdiğini bundan bulur; yazma yollarının hiçbiri eşitlemeyi bilmek zorunda değildir.
