@@ -44,6 +44,28 @@ test('review: cloze, English hint before Turkish, grade and due date', async ({ 
   expect(Math.round((review.dueAt - Date.now()) / 86_400_000)).toBe(1);
 });
 
+test('review tab tells how many words wait and how many are coming', async ({ satir }) => {
+  const page = await satir.open('/');
+  for (const [i, word] of ['outage', 'storm', 'backoff'].entries()) {
+    await doubleClick(page, '#lead', word);
+    await expect.poll(async () => (await satir.words()).length).toBe(i + 1);
+    await page.keyboard.press('Escape');
+  }
+  await satir.setDue([-1, 1, 4]);
+  const panel = await satir.panel(page);
+  const tab = panel.getByRole('tab', { name: 'Tekrar' });
+  await expect(tab).toContainText('1 bekliyor');
+  await tab.click();
+  await expect(panel.locator('.review')).toContainText('Yarın 1, 7 gün içinde 2 kelimenin zamanı gelecek.');
+  await expect(panel.locator('.waiting li')).toHaveCount(1);
+  // Records come back in the order setDue numbered them, so the first one is the waiting word.
+  await expect(panel.locator('.waiting')).not.toContainText((await satir.words())[0].surface);
+  await panel.getByRole('button', { name: 'Zamanı gelenler (1)' }).click();
+  await panel.getByRole('button', { name: 'Cevabı göster' }).click();
+  await panel.getByRole('button', { name: /Bildim/ }).click();
+  await expect(tab).not.toContainText('bekliyor');
+});
+
 test('summary: shows scope first, sends clean blocks, links to the source, is not billed twice', async ({ satir, openrouter }) => {
   openrouter.handler = (body) => summaryReply(body);
   await satir.useOpenRouter();
@@ -165,7 +187,7 @@ for (const [answer, message] of [
     await satir.context.addInitScript((a) => {
       (globalThis as any).Summarizer = { availability: () => new Promise((done) => { (globalThis as any).answer = () => done(a); }) };
     }, answer);
-    const options = await satir.options();
+    const options = await satir.options('local-summary');
     const section = options.locator('section', { hasText: 'Bu bilgisayarda özet' });
     const choice = section.getByRole('checkbox');
     await expect(section).toContainText('22 GB boş disk');

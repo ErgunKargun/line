@@ -8,9 +8,10 @@ export default defineConfig({
   imports: false,
   vite: () => ({ build: { target: 'chrome138', sourcemap: false } }),
   hooks: {
-    // The license travels with every copy of the extension.
+    // The licenses travel with every copy of the extension.
     'build:publicAssets': (_, files) => {
       files.push({ absoluteSrc: resolve('LICENSE'), relativeDest: 'LICENSE.txt' });
+      files.push({ absoluteSrc: resolve('src/ui/font/LICENSE.txt'), relativeDest: 'font/LICENSE.txt' });
     },
   },
   zip: { artifactTemplate: 'satir-{{version}}-{{browser}}.zip' },

@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { dueWords } from '../cards/quiz';
+import { Icon } from '../ui/Icon';
 import { ArticleView } from './ArticleView';
 import { NotebookView } from './NotebookView';
 import { ReviewView } from './ReviewView';
 import { SummaryView } from './SummaryView';
 import { UndoBar, type UndoItem } from './UndoBar';
 import { useLocalTranslation } from './useLocalTranslation';
-import { useActiveTab, useNotebook, useSettings } from '../ui/hooks';
+import { useActiveTab, useNotebook, useNow, useSettings } from '../ui/hooks';
 
 const TABS = ['article', 'notebook', 'review', 'summary'] as const;
 type TabId = (typeof TABS)[number];
@@ -19,6 +21,17 @@ export function Panel() {
   const tabs = useRef<HTMLDivElement>(null);
   const docKey = active.state?.status === 'active' ? active.state.docKey : null;
   const translating = useLocalTranslation(entries, docKey);
+  const [now] = useNow();
+  const counts = useMemo((): Record<TabId, string> => {
+    const words = (n: number) => (n ? t('words_count', { n }) : '');
+    const due = entries ? dueWords(entries, now).length : 0;
+    return {
+      article: entries && docKey ? words(entries.filter((e) => e.encounters.some((x) => x.docKey === docKey)).length) : '',
+      notebook: entries ? words(entries.length) : '',
+      review: due ? t('words_due', { n: due }) : '',
+      summary: '',
+    };
+  }, [entries, docKey, now, t]);
 
   useEffect(() => {
     if (!undo) return;
@@ -39,13 +52,13 @@ export function Panel() {
   return (
     <div className="panel">
       <header className="top">
-        <h1>Satır</h1>
-        <button type="button" onClick={() => void chrome.runtime.openOptionsPage()}>{t('settings')}</button>
+        <h1 className="logo">Satır<small aria-hidden="true">line</small></h1>
+        <button type="button" className="square" aria-label={t('settings')} title={t('settings')} onClick={() => void chrome.runtime.openOptionsPage()}><Icon name="settings" /></button>
       </header>
       <div className="tabs" role="tablist" ref={tabs} onKeyDown={onKey}>
         {TABS.map((id) => (
           <button key={id} id={`tab-${id}`} type="button" role="tab" aria-selected={tab === id} aria-controls="view" tabIndex={tab === id ? 0 : -1} onClick={() => setTab(id)}>
-            {t(`tab_${id}`)}
+            {t(`tab_${id}`)}<small>{counts[id]}</small>
           </button>
         ))}
       </div>

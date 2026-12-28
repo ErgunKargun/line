@@ -1,6 +1,7 @@
 import { englishLemmas, normalize, tokenize } from '../core/text';
 import type { Quote } from '../core/types';
 import type { KnownWord, Mark } from '../messages';
+import { DARK, LIGHT } from '../ui/tokens';
 import { blockOf, isExcluded, rangeOf, readBlock, type BlockText } from './dom-text';
 
 export interface LiveMark {
@@ -15,7 +16,7 @@ export type Located = { status: 'found'; range: Range } | { status: 'ambiguous' 
 
 const SLICE_MS = 6;
 const STRONG_MS = 1800;
-const NAMES = ['satir-saved', 'satir-known', 'satir-soft', 'satir-faint', 'satir-strong'] as const;
+const NAMES = ['satir-saved', 'satir-known', 'satir-soft', 'satir-faint', 'satir-open', 'satir-strong'] as const;
 type Name = (typeof NAMES)[number];
 
 const idle = (): Promise<void> => new Promise((r) => requestIdleCallback(() => r(), { timeout: 200 }));
@@ -37,6 +38,8 @@ export class Marks {
   private stopped = false;
   private generation = 0;
   fade = false;
+  /** Tint of the word whose card is open, tuned to the page like the marks. */
+  tint: string = LIGHT.accentSoft;
   allowInlineCode = false;
 
   constructor(private readonly onMutation: () => void) {
@@ -79,20 +82,21 @@ export class Marks {
     this.mutations.observe(document.body, { childList: true, characterData: true, subtree: true });
   }
 
-  /** Underline plus tint, tuned to the page's own background. */
+  /** Underlines, tuned to the page's own background. */
   paint(): void {
     const rgb = [document.body, document.documentElement]
       .map((e) => getComputedStyle(e).backgroundColor.match(/[\d.]+/g)?.map(Number))
       .find((c) => c && (c[3] ?? 1) > 0.5);
     const dark = rgb ? 0.299 * rgb[0]! + 0.587 * rgb[1]! + 0.114 * rgb[2]! < 110 : false;
-    const line = dark ? '#E8917A' : '#A0442C';
-    const tint = (a: number) => (dark ? `rgb(232 145 122/${a})` : `rgb(160 68 44/${a})`);
+    const { accent, accentSoft } = dark ? DARK : LIGHT;
+    this.tint = accentSoft;
     this.sheet.replaceSync(`
-::highlight(satir-saved){text-decoration:underline 2px ${line};background-color:${tint(0.13)}}
-::highlight(satir-known){text-decoration:underline dotted 2px ${line}}
-::highlight(satir-soft){text-decoration:underline 1px ${line}}
-::highlight(satir-faint){text-decoration:underline dotted 1px ${tint(0.55)}}
-::highlight(satir-strong){background-color:${tint(0.42)};text-decoration:underline 3px ${line}}`);
+::highlight(satir-saved){text-decoration:underline 2px ${accent};text-underline-offset:3px}
+::highlight(satir-known){text-decoration:underline dotted 2px ${accent};text-underline-offset:3px}
+::highlight(satir-soft){text-decoration:underline 1px ${accent};text-underline-offset:3px}
+::highlight(satir-faint){text-decoration:underline dotted 1px ${accent}99;text-underline-offset:3px}
+::highlight(satir-open){background-color:${accentSoft}}
+::highlight(satir-strong){background-color:${accent}66;text-decoration:underline 3px ${accent};text-underline-offset:3px}`);
   }
 
   private highlightFor(mark: LiveMark): Name {
@@ -330,6 +334,13 @@ export class Marks {
       })
       .sort((a, b) => a.range.compareBoundaryPoints(Range.START_TO_START, b.range));
     return (after && inView.find((m) => m.range.compareBoundaryPoints(Range.START_TO_START, after) > 0)) || inView[0] || null;
+  }
+
+  /** Tints the word whose card is open. */
+  open(range: Range | null): void {
+    const open = this.highlights.get('satir-open')!;
+    open.clear();
+    if (range) open.add(range);
   }
 
   flash(range: Range): void {

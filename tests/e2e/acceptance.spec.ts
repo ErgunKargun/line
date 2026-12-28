@@ -37,6 +37,10 @@ test('two meanings, Turkish source, phrase and direction fix are searchable toge
   const page = await satir.open('/');
   await doubleClick(page, '#lead', 'jitter');
   await expect.poll(() => satir.cardText(page)).toContain('Yeniden deneme süresine');
+  // The sentence settled the meaning, so the other one waits behind the button.
+  expect(await satir.cardText(page)).not.toContain('paket gecikmesindeki değişkenlik');
+  await satir.clickCard(page, 'Diğer seçenekler');
+  await expect.poll(() => satir.cardText(page)).toContain('paket gecikmesindeki değişkenlik');
 
   await page.keyboard.press('Escape');
   await dragSelect(page, '#delivery', 'at least', 'once');
@@ -69,6 +73,7 @@ test('two meanings, Turkish source, phrase and direction fix are searchable toge
   await expect.poll(() => satir.cardText(page)).toContain('yeniden deneme');
   await page.keyboard.press('Escape');
   await doubleClick(page, '#mixed', 'servis');
+  await satir.clickCard(page, 'Diğer seçenekler');
   await satir.clickCard(page, 'EN → TR yap');
   await expect.poll(async () => (await satir.words()).find((w) => w.normalized === 'servis')?.sourceLang).toBe('en');
 
@@ -121,6 +126,7 @@ test('second learning language and card layout', async ({ satir, openrouter }) =
   await indonesian.getByRole('checkbox').check();
   await options.getByLabel('Etkin öğrenme dili').selectOption('id');
   // Definition above translation.
+  await options.getByRole('link', { name: 'Kart' }).click();
   await options.getByRole('button', { name: 'Öğrendiğim dilde tanım yukarı' }).click();
   await satir.setSettings({});
 
@@ -410,7 +416,7 @@ test('notebook edits, note, backup and CSV from the real pages', async ({ satir 
   await expect.poll(() => satir.cardText(page)).toContain('Senin düzeltmen');
 
   await satir.useOpenRouter();
-  const options = await satir.options();
+  const options = await satir.options('data');
   const save = async (name: string) => {
     const [file] = await Promise.all([options.waitForEvent('download'), options.getByRole('button', { name }).click()]);
     return readFileSync((await file.path())!, 'utf8');
@@ -455,4 +461,67 @@ test('interface switches completely to English', async ({ satir }) => {
   await expect(panel.getByText('No words in this article yet')).toBeVisible();
   await doubleClick(page, '#lead', 'jitter');
   await expect.poll(() => satir.cardText(page)).toContain('Undo');
+});
+
+test('more options open inside the card, without covering the word', async ({ satir }) => {
+  const page = await satir.open('/');
+  await page.setViewportSize({ width: 1000, height: 620 });
+  const word = await pointOf(page, '#lead', 'jitter');
+  await doubleClick(page, '#lead', 'jitter');
+  await expect.poll(() => satir.cardText(page)).toContain('Geri al');
+  const before = (await satir.card(page))!.rect;
+  await satir.clickCard(page, 'Diğer seçenekler');
+  await expect.poll(async () => (await satir.card(page))!.rect.height).toBeGreaterThan(before.height);
+  const { rect, controls } = (await satir.card(page))!;
+  expect(rect.y).toBe(before.y);
+  expect(rect.y).toBeGreaterThan(word.y);
+  expect(rect.y + rect.height).toBeLessThanOrEqual(620);
+  // The actions stay in reach while the opened part scrolls.
+  const undo = controls.find((c) => c.text === 'Geri al')!;
+  expect(undo.y).toBeGreaterThan(rect.y);
+  expect(undo.y).toBeLessThan(rect.y + rect.height);
+  await satir.clickCard(page, 'TR → EN yap');
+  await expect.poll(async () => (await satir.words()).map((w) => w.sourceLang)).toContain('tr');
+});
+
+test('settings: every section has an address, a menu entry and can be found by the browser', async ({ satir }) => {
+  const options = await satir.options('reading');
+  const open = options.locator('main section:visible');
+  await expect(open.getByRole('heading', { level: 2 })).toHaveText('Okuma');
+  await expect(options.getByRole('link', { name: 'Okuma' })).toHaveAttribute('aria-current', 'page');
+  await options.getByRole('link', { name: 'Gizlilik ve siteler' }).press('Enter');
+  await expect(open.getByRole('heading', { level: 2 })).toHaveText('Gizlilik ve siteler');
+  await options.goBack();
+  await expect(open.getByRole('heading', { level: 2 })).toHaveText('Okuma');
+  // What Chrome does when its own search hits text in a closed section.
+  const data = options.locator('section#data');
+  await expect(data).toHaveAttribute('hidden', 'until-found');
+  // It opens the section right after this event, so the previous one must be closed by then or both flash.
+  const shown = await data.evaluate((section) => {
+    section.dispatchEvent(new Event('beforematch'));
+    return [...document.querySelectorAll('main section:not([hidden])')].map((x) => x.id);
+  });
+  expect(shown).toEqual(['data']);
+  await expect(open.getByRole('heading', { level: 2 })).toHaveText('Yedek ve dışa aktarma');
+  await expect(open).toHaveCount(1);
+});
+
+test('reduced motion stops every movement in settings', async ({ satir }) => {
+  const options = await satir.options('reading');
+  await options.emulateMedia({ reducedMotion: 'reduce' });
+  const moving = await options.evaluate(() => [...document.querySelectorAll('*')].flatMap((el) => [null, '::before', '::after']
+    .filter((pseudo) => { const s = getComputedStyle(el, pseudo); return s.transitionDuration.split(', ').some((d) => d !== '0s') || s.animationName !== 'none'; })
+    .map((pseudo) => el.tagName + (pseudo ?? ''))));
+  expect(moving).toEqual([]);
+});
+
+test('the card brings its own typeface, also where the page forbids fonts', async ({ satir }) => {
+  await satir.context.route('**/article.html', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, headers: { ...response.headers(), 'content-security-policy': "font-src 'none'" } });
+  });
+  const page = await satir.open('/article.html');
+  await doubleClick(page, '#p3', 'jitter');
+  await expect.poll(() => satir.cardText(page)).toContain('Geri al');
+  await expect.poll(() => page.evaluate(() => [...document.fonts].map((f) => `${f.family} ${f.status}`))).toEqual(['Satir Text loaded', 'Satir Text loaded']);
 });

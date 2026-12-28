@@ -4,6 +4,7 @@ import type { Settings } from '../core/settings';
 import type { NotebookEntry } from '../db/store';
 import type { ActiveTab } from '../ui/hooks';
 import { Activation } from './Activation';
+import { Sample } from './Sample';
 import type { UndoItem } from './UndoBar';
 import { WordRow } from './WordRow';
 
@@ -34,6 +35,7 @@ export function ArticleView(props: ViewProps) {
         </ul>
       ) : (
         <section className="empty">
+          <Sample />
           <h2>{t('article_empty_title')}</h2>
           <p>{t(settings.trigger.action === 'ask' ? 'article_empty_ask' : 'article_empty_body')}</p>
         </section>

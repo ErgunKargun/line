@@ -114,10 +114,10 @@ export class Satir {
     return panel;
   }
 
-  async options(): Promise<Page> {
+  async options(section = 'languages'): Promise<Page> {
     const page = await this.context.newPage();
-    await page.goto(`chrome-extension://${this.id}/options.html`);
-    await page.locator('h1').waitFor();
+    await page.goto(`chrome-extension://${this.id}/options.html#${section}`);
+    await page.locator(`section#${section}`).waitFor();
     return page;
   }
 
@@ -203,6 +203,25 @@ export class Satir {
         get.onsuccess = () => { resolve(get.result); open.result.close(); };
       };
     }), store);
+  }
+
+  /** Moves reviews in time: days from now for each word, never reviewed for the rest. */
+  async setDue(days: number[]): Promise<void> {
+    await (await this.worker()).evaluate((offsets) => new Promise<void>((resolve, reject) => {
+      const open = indexedDB.open('satir');
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const tx = open.result.transaction('words', 'readwrite');
+        const words = tx.objectStore('words');
+        const all = words.getAll();
+        all.onsuccess = () => all.result.forEach((word, i) => {
+          const day = offsets[i];
+          words.put({ ...word, review: { ...word.review, reps: day === undefined ? 0 : 1, dueAt: day === undefined ? null : Date.now() + day * 86_400_000 } });
+        });
+        tx.oncomplete = () => { resolve(); open.result.close(); };
+        tx.onerror = () => reject(tx.error);
+      };
+    }), days);
   }
 
   async setSettings(patch: Record<string, unknown>): Promise<void> {

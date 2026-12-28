@@ -1,3 +1,4 @@
+import { FONT } from '../ui/font';
 import { themeCss } from '../ui/tokens';
 
 /** Small action next to a dragged selection. Selecting text alone never saves anything. */
@@ -12,7 +13,8 @@ export class AddButton {
     style.replaceSync(`${themeCss(':host')}
 :host{all:initial;position:fixed!important;inset:auto!important;left:0!important;top:0!important;margin:0!important;padding:0!important;border:0!important;background:none!important;overflow:visible!important;transform:translate(var(--x,0),var(--y,0))!important;z-index:2147483646!important}
 :host(:not(:popover-open)){display:none!important}
-button{font:600 13px/1 system-ui,sans-serif;min-height:30px;padding:6px 11px;background:var(--accent);color:var(--onAccent);border:1px solid var(--raised);border-radius:3px;cursor:pointer}
+button{font:600 14px/1 ${FONT};min-height:34px;padding:0 12px;background:var(--accent);color:var(--onAccent);border:1px solid var(--paper);border-radius:8px;box-shadow:var(--shadow);cursor:pointer}
+button:hover{text-decoration:underline;text-underline-offset:3px}
 button:focus-visible{outline:2px solid var(--ink);outline-offset:1px}`);
     root.adoptedStyleSheets = [style];
     root.append(this.button);

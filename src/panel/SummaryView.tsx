@@ -7,6 +7,7 @@ import type { ExtractReply, ScrollResult } from '../messages';
 import { estimateCost } from '../providers/openrouter';
 import { send } from '../send';
 import { usePanelEvents } from '../ui/hooks';
+import { Icon } from '../ui/Icon';
 import type { ViewProps } from './ArticleView';
 import { LocalSummary } from './LocalSummary';
 
@@ -85,7 +86,7 @@ export function SummaryView(props: ViewProps) {
             {cost === null ? t('summary_estimate_unknown', { tokens }) : t('summary_estimate', { tokens, usd: cost.toFixed(4) })}</p>
         ) : <p>{t('summary_needs_online')} <button type="button" className="link" onClick={() => void chrome.runtime.openOptionsPage()}>{t('settings')}</button></p>}
         <p className="hint">{t('summary_not_sent')}</p>
-        <details><summary>{t('summary_show_text')}</summary><pre>{state.blocks.map((b) => b.text).join('\n\n')}</pre></details>
+        <details><summary>{t('summary_show_text')}<Icon name="down" /></summary><pre>{state.blocks.map((b) => b.text).join('\n\n')}</pre></details>
         {state.message && <p className="warn" role="alert">{state.message}</p>}
         <div className="actions">
           <button type="button" className="primary" disabled={!ready} onClick={() => void run(state.scope, state.blocks, state.lang)}>{t('summary_send')}</button>
@@ -99,11 +100,10 @@ export function SummaryView(props: ViewProps) {
     const { summary, fromCache } = state.reply;
     return (
       <section className="summary">
-        <p className="hint">{t(state.scope === 'article' ? 'summary_of_article' : 'summary_of_selection', { words: state.words })}</p>
         <h2>{t('summary_main_idea')}</h2>
         <div>
+          <p className="lead" lang={summary.learningLang}>{summary.mainIdea.learning}</p>
           <p className="idea" lang={summary.nativeLang}>{summary.mainIdea.native}</p>
-          <p className="second" lang={summary.learningLang}>{summary.mainIdea.learning}</p>
         </div>
         {summary.partial && (
           <p className="warn" role="alert">
@@ -114,14 +114,17 @@ export function SummaryView(props: ViewProps) {
         )}
         {!summary.points.length && summary.short && <p className="hint">{t('summary_short')}</p>}
         <div>{summary.points.map((p, i) => <Point key={i} point={p} native={summary.nativeLang} learning={summary.learningLang} t={t} tabId={tabId} />)}</div>
-        <p className="hint">{fromCache ? t('summary_cached') : t('source_openrouter')} · {summary.model}</p>
+        <p className="hint">
+          {t(state.scope === 'article' ? 'summary_of_article' : 'summary_of_selection', { words: state.words })}<br />
+          {fromCache ? t('summary_cached') : t('source_openrouter')} · {summary.model}
+        </p>
         {terms.length > 0 && (
           <>
             <h2>{t('summary_terms')}</h2>
             <ul className="terms">
               {terms.map((e) => {
                 const enc = e.encounters.find((x) => x.docKey === docKey)!;
-                return <li key={e.word.id}><strong lang={e.word.sourceLang}>{enc.surface}</strong> <span lang={e.word.targetLang}>{e.senses.find((s) => s.id === enc.senseId)?.translation}</span></li>;
+                return <li key={e.word.id}><strong lang={e.word.sourceLang}>{enc.surface}</strong> <span className="under" lang={e.word.targetLang}>{e.senses.find((s) => s.id === enc.senseId)?.translation}</span></li>;
               })}
             </ul>
           </>
@@ -154,8 +157,8 @@ function Point({ point, native, learning, t, tabId }: Pick<ViewProps, 't'> & { p
   };
   return (
     <div className="pair">
-      <p lang={native}>{point.native}</p>
-      <p className="second" lang={learning}>{point.learning}</p>
+      <p lang={learning}>{point.learning}</p>
+      <p className="under" lang={native}>{point.native}</p>
       {point.warnings.map((w) => <p key={w} className="warn">{t(`summary_check_${w}`)}</p>)}
       <div className="actions">
         {point.sourceIds.map((id, i) => <button key={id} type="button" className="link" onClick={() => void go(id)}>{t('summary_go_source')}{point.sourceIds.length > 1 ? ` ${i + 1}` : ''}</button>)}
