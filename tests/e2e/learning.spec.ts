@@ -58,7 +58,8 @@ test('review tab tells how many words wait and how many are coming', async ({ sa
   await tab.click();
   await expect(panel.locator('.review')).toContainText('Yarın 1, 7 gün içinde 2 kelimenin zamanı gelecek.');
   await expect(panel.locator('.waiting li')).toHaveCount(1);
-  await expect(panel.locator('.waiting')).not.toContainText(/outage|storm|backoff/);
+  // Records come back in the order setDue numbered them, so the first one is the waiting word.
+  await expect(panel.locator('.waiting')).not.toContainText((await satir.words())[0].surface);
   await panel.getByRole('button', { name: 'Zamanı gelenler (1)' }).click();
   await panel.getByRole('button', { name: 'Cevabı göster' }).click();
   await panel.getByRole('button', { name: /Bildim/ }).click();

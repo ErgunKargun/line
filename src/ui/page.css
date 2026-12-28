@@ -83,7 +83,7 @@ main > .note { padding: 16px 18px 0; font-size: 15px; }
 .edit label { display: grid; gap: 4px; }
 .edit input, .edit textarea, .stack textarea, .filters select { color: var(--ink); font-size: 15px; }
 .edit button { justify-self: start; color: var(--ink); background: var(--paper); }
-.check { display: flex; gap: 9px; align-items: center; justify-self: start; cursor: pointer; }
+.check { display: flex; min-height: 24px; gap: 9px; align-items: center; justify-self: start; cursor: pointer; }
 .preview { position: fixed; inset: auto; left: 12px; right: 12px; width: auto; margin: 0; padding: 0; border: 0; background: none; overflow: visible; }
 .preview .card { width: 100%; max-width: 420px; border: 1px solid var(--rule); border-radius: 4px 14px 14px; box-shadow: var(--shadow); }
 
@@ -140,7 +140,7 @@ main > .note { padding: 16px 18px 0; font-size: 15px; }
 .summary .pair { display: grid; gap: 4px; padding: 12px 0 10px; border-top: 1px solid var(--rule); }
 .summary .pair .under { font-weight: 500; }
 .summary ul[lang] { display: grid; gap: 8px; padding-left: 18px; list-style: disc; }
-.summary ul[lang] li::marker { color: var(--accent); }
+.summary ul[lang] li::marker { color: var(--muted); }
 .summary pre { max-height: 240px; margin: 8px 0 0; padding: 10px 12px; overflow: auto; background: var(--quiet); border-radius: 8px; font: 13px/1.5 'Satir Text', system-ui, sans-serif; overflow-wrap: anywhere; white-space: pre-wrap; }
 .summary summary { width: max-content; color: var(--muted); font-size: 13.5px; }
 .summary .terms { display: grid; gap: 8px; }
@@ -176,7 +176,7 @@ main > .note { padding: 16px 18px 0; font-size: 15px; }
 .settings-page .choice:not(.in-list) > span { grid-column: 1; }
 .settings-page .choice:not(.in-list, :has(> .hint)) > input { grid-row: 1; }
 @media (min-width: 561px) { .settings-page .field:not(:has(> .hint, > .warn)) > :nth-child(2) { grid-row: 1; } }
-.settings-page .choice.in-list { display: grid; grid-template-columns: 17px 1fr; gap: 1px 9px; align-items: center; }
+.settings-page .choice.in-list { min-height: 24px; display: grid; grid-template-columns: 17px 1fr; gap: 1px 9px; align-items: center; }
 .settings-page .in-list > .hint { grid-column: 2; }
 .settings-page fieldset { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 16px; margin: 0; padding: 14px 0 0; border: 0; border-top: 1px solid var(--rule); }
 .settings-page legend { float: left; grid-column: 1 / -1; padding: 0; }
@@ -204,4 +204,4 @@ main > .note { padding: 16px 18px 0; font-size: 15px; }
 /* The meaning settles under its word when the answer is shown. */
 .review rt > span { display: inline-block; translate: 0 -3px; animation: settle .22s cubic-bezier(.2, .8, .2, 1); }
 @keyframes settle { from { opacity: 0; translate: 0 -10px; } }
-@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { loadApiKey, saveApiKey } from '../background/settings-store';
 import { isUsable, pairSupport, type PairSupport } from '../core/capabilities';
 import { toCsv } from '../core/csv';
@@ -55,7 +56,7 @@ export function Options() {
   }, [open, settings]);
   if (!settings) return null;
   const props = { settings, t, update: change };
-  const show = (id: SectionId, content: ReactNode) => <Section id={id} t={t} open={id === open} onFound={() => { location.hash = id; }}>{content}</Section>;
+  const show = (id: SectionId, content: ReactNode) => <Section id={id} t={t} open={id === open} onFound={() => { flushSync(() => setOpen(id)); location.hash = id; }}>{content}</Section>;
   return (
     <div className="settings-page">
       <nav ref={menu} aria-label={t('options_title')}>

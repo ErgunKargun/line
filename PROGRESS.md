@@ -28,22 +28,22 @@ Hepsi Linux'ta, Chromium 159 ve Node 22 ile çalıştı.
 | Paket | Sonuç |
 |---|---|
 | Kod kuralları (`npm run lint`) ve tip denetimi | Temiz |
-| Birim (`npm test`) | 179 / 179 |
-| Tarayıcı: ilk akış, kabul senaryoları | 21 / 21 |
-| Tarayıcı: genel metin, tekrar ve özet | 10 / 10 |
+| Birim (`npm test`) | 183 / 183 |
+| Tarayıcı: ilk akış, kabul senaryoları | 25 / 25 |
+| Tarayıcı: genel metin, tekrar ve özet | 11 / 11 |
 | Tarayıcı: izin ve gerçek yan panel | 2 / 2 |
 | Tarayıcı: giriş ve eşitleme | 1 / 1 |
 | Tarayıcı: performans | 1 / 1 |
-| Ekran görüntüleri (açık/koyu, 320 ve 440 px) | Yatay taşma yok |
+| Ekran görüntüleri (açık/koyu; panel 320 ve 440 px, ayarlar 360 ve 1100 px) | Yatay taşma yok |
 
 20.000 kelimelik sayfa ve 5.000 kayıtla ölçüm:
 
 | Ölçü (p95) | Sonuç | Hedef |
 |---|---|---|
-| Çift tıktan ilk görsel yanıta | 12,8 ms | 100 ms |
-| Yerel kart | 36,8 ms | 150 ms |
-| Üzerine gelince kart (250 ms bekleme hariç) | 12,5 ms | 150 ms |
-| Defterde arama (tek ölçüm) | 40,5 ms | yok |
+| Çift tıktan ilk görsel yanıta | 14,2 ms | 100 ms |
+| Yerel kart | 42,6 ms | 150 ms |
+| Üzerine gelince kart (250 ms bekleme hariç) | 19,0 ms | 150 ms |
+| Defterde arama (tek ölçüm) | 34,0 ms | yok |
 
 ## Nasıl doğrulandı?
 

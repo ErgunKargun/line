@@ -496,9 +496,23 @@ test('settings: every section has an address, a menu entry and can be found by t
   // What Chrome does when its own search hits text in a closed section.
   const data = options.locator('section#data');
   await expect(data).toHaveAttribute('hidden', 'until-found');
-  await data.evaluate((section) => section.dispatchEvent(new Event('beforematch')));
+  // It opens the section right after this event, so the previous one must be closed by then or both flash.
+  const shown = await data.evaluate((section) => {
+    section.dispatchEvent(new Event('beforematch'));
+    return [...document.querySelectorAll('main section:not([hidden])')].map((x) => x.id);
+  });
+  expect(shown).toEqual(['data']);
   await expect(open.getByRole('heading', { level: 2 })).toHaveText('Yedek ve dışa aktarma');
   await expect(open).toHaveCount(1);
+});
+
+test('reduced motion stops every movement in settings', async ({ satir }) => {
+  const options = await satir.options('reading');
+  await options.emulateMedia({ reducedMotion: 'reduce' });
+  const moving = await options.evaluate(() => [...document.querySelectorAll('*')].flatMap((el) => [null, '::before', '::after']
+    .filter((pseudo) => { const s = getComputedStyle(el, pseudo); return s.transitionDuration.split(', ').some((d) => d !== '0s') || s.animationName !== 'none'; })
+    .map((pseudo) => el.tagName + (pseudo ?? ''))));
+  expect(moving).toEqual([]);
 });
 
 test('the card brings its own typeface, also where the page forbids fonts', async ({ satir }) => {
