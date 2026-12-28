@@ -29,7 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: ErgunKargun/agent-workflow@e80775dacb40c1d55d717064fbbd414c99f72672
+      - uses: ErgunKargun/agent-workflow@592b35cb7296530259a85f1f4a0f2e2a8e204d77
         with:
-          required-check: check
-          after-merge: ci.yml
+          max-rounds: 10
+          after-merge: ci.yml, post-merge.yml
