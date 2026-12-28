@@ -71,8 +71,9 @@ export function WordRow({ entry, scope, settings, t, active, docKey, setUndo }: 
         <span className="under">
           {card.translation ? <span className="translation" lang={word.targetLang}>{card.surfaceTranslation ? `${card.translation.text} · ${card.surfaceTranslation}` : card.translation.text}</span>
             : word.sourceLang !== word.targetLang && <span className="missing">{card.enrichment.state === 'sent' || card.enrichment.state === 'pending' ? t('loading') : t('no_translation')}</span>}
-          {other ? <span className="other" lang={word.targetLang}> / {other}</span>
-            : openQuestion && !card.options.length && <span className="other"> · {t(card.fromOtherContext ? 'not_confirmed' : 'ambiguous')}</span>}
+          {' '}
+          {other ? <span className="other" lang={word.targetLang}>/ {other}</span>
+            : openQuestion && <span className="other">{t(card.fromOtherContext ? 'not_confirmed' : 'ambiguous')}</span>}
         </span>
       </button>
       <button type="button" className="row-more" aria-expanded={open} aria-label={t('details_for', { word: word.surface })} onClick={() => setOpen(!open)}>
@@ -118,13 +119,13 @@ export function WordRow({ entry, scope, settings, t, active, docKey, setUndo }: 
 
 const meaningOf = (entry: NotebookEntry, enc: Encounter): string => entry.senses.find((s) => s.id === enc.senseId)?.translation ?? '';
 
-/** What follows the word in its sentence, so the row reads on from the word. A closing word shows what led to it. */
+/** What follows the word in its sentence, so the row reads on from the word. A closing word is quoted with what led to it. */
 function RestOfSentence({ enc, lang, fallback }: { enc: Encounter; lang: string; fallback: string }) {
   if (!enc.sentence) return fallback && <span> · {fallback}</span>;
   const i = enc.sentence.indexOf(enc.surface);
   const rest = i < 0 ? '' : enc.sentence.slice(i + enc.surface.length);
   if (/\p{L}/u.test(rest)) return <span lang={lang}>{rest}</span>;
-  return i > 0 && <span lang={lang}> {leadOf(enc.sentence.slice(0, i))}</span>;
+  return i > 0 && <span lang={lang}> {leadOf(enc.sentence.slice(0, i))} {enc.surface}{rest}</span>;
 }
 
 function Sentence({ enc, lang, fallback }: { enc: Encounter; lang: string; fallback: string }) {

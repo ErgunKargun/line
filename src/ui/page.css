@@ -202,6 +202,6 @@ main > .note { padding: 16px 18px 0; font-size: 15px; }
   .settings-page .field > :nth-child(2) { grid-area: auto; }
 }
 /* The meaning settles under its word when the answer is shown. */
-.review rt > span { display: inline-block; animation: settle .22s cubic-bezier(.2, .8, .2, 1); }
-@keyframes settle { from { opacity: 0; translate: 0 -7px; } }
+.review rt > span { display: inline-block; translate: 0 -3px; animation: settle .22s cubic-bezier(.2, .8, .2, 1); }
+@keyframes settle { from { opacity: 0; translate: 0 -10px; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
