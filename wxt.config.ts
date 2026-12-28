@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
 import { defineConfig } from 'wxt';
+import { PROVIDER_IDS, PROVIDERS } from './src/core/online-providers';
 import { SERVER } from './src/core/server';
 
 export default defineConfig({
@@ -28,7 +29,7 @@ export default defineConfig({
     // connect-src pins secret-bearing requests to these origins.
     content_security_policy: {
       extension_pages:
-        `script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'self' https://openrouter.ai ${SERVER}`,
+        `script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'self' ${PROVIDER_IDS.map((id) => PROVIDERS[id].origin).join(' ')} ${SERVER}`,
     },
     commands: {
       _execute_action: { suggested_key: { default: 'Alt+Shift+S' } },

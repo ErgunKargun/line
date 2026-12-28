@@ -1,3 +1,4 @@
+import { isServiceOrigin } from '../core/online-providers';
 import { isBlocked, originPattern } from '../core/url';
 import type { Settings } from '../core/settings';
 import type { PageCommand, TabState } from '../messages';
@@ -133,7 +134,7 @@ export async function describeDocument(tabId: number, documentId: string, docKey
 /** Keeps the registered reader in line with granted sites and the blocklist. */
 export async function syncSites(settings: Settings): Promise<void> {
   const { origins = [] } = await chrome.permissions.getAll();
-  const matches = origins.filter((o) => /^https?:\/\//.test(o) && !o.startsWith('https://openrouter.ai/'));
+  const matches = origins.filter((o) => /^https?:\/\//.test(o) && !isServiceOrigin(o));
   const excludeMatches = settings.blocklist.flatMap((host) => (/^[a-z0-9.-]+$/.test(host) ? [`*://${host}/*`, `*://*.${host}/*`] : []));
   const [current] = await chrome.scripting.getRegisteredContentScripts({ ids: [SCRIPT_ID] });
   if (current) await chrome.scripting.unregisterContentScripts({ ids: [SCRIPT_ID] });

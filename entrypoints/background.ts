@@ -8,6 +8,7 @@ import { parseBackup } from '../src/core/backup';
 import { contentHash } from '../src/core/article';
 import { Summarizer } from '../src/background/summarizer';
 import { Syncer } from '../src/background/syncer';
+import { providerPermission } from '../src/core/online-providers';
 import { SERVER } from '../src/core/server';
 import { translator } from '../src/core/i18n';
 import { readerSettings } from '../src/core/settings';
@@ -15,7 +16,7 @@ import { cleanUrl } from '../src/core/url';
 import { Store } from '../src/db/store';
 import { panelRequest, type AccountState, readerRequest, type ExtractReply, type HelloReply, type KnownWord, type Mark, type PageCommand, type PanelEvent, type PanelRequest, type ReaderRequest, type Reply } from '../src/messages';
 import { AccountError } from '../src/providers/account';
-import { listModels, OPENROUTER_ORIGIN, ProviderError } from '../src/providers/openrouter';
+import { listModels, ProviderError } from '../src/providers/chat';
 import type { Encounter, Word } from '../src/core/types';
 
 const known = (w: Word): KnownWord => ({ wordId: w.id, normalized: w.normalized, sourceLang: w.sourceLang, step: w.review.step });
@@ -31,7 +32,7 @@ export default defineBackground(() => {
       store,
       settings: loadSettings,
       apiKey: loadApiKey,
-      onlineAllowed: () => chrome.permissions.contains({ origins: [OPENROUTER_ORIGIN] }),
+      onlineAllowed: (provider) => chrome.permissions.contains({ origins: [providerPermission(provider)] }),
       changed: (wordId) => void wordChanged(store, notebook, wordId),
     });
     // Before any new work: whatever was in flight belonged to a worker that no longer exists.
@@ -205,8 +206,10 @@ export default defineBackground(() => {
       case 'clear-cache':
         await store.clearCache();
         return true;
-      case 'load-models':
-        return listModels();
+      case 'load-models': {
+        const { provider } = (await loadSettings()).online;
+        return listModels(provider, await loadApiKey(provider));
+      }
       case 'summarize': {
         // Read again here: what is sent is what the page shows now, and it must equal what the user reviewed.
         const page = await toPage<ExtractReply>(message.tabId, { type: 'extract', scope: message.scope });

@@ -1,8 +1,9 @@
 import { z } from 'zod';
+import type { ProviderId } from '../core/online-providers';
 import { parseSettings, type Settings } from '../core/settings';
 
 const SETTINGS = 'settings';
-const API_KEY = 'openrouterKey';
+const keyName = (provider: ProviderId): string => `apiKey:${provider}`;
 
 export async function loadSettings(): Promise<Settings> {
   return parseSettings((await chrome.storage.local.get(SETTINGS))[SETTINGS]);
@@ -22,13 +23,14 @@ export function onSettings(listener: (settings: Settings) => void): () => void {
   return () => chrome.storage.onChanged.removeListener(handler);
 }
 
-// The key stays in memory-backed session storage, readable by extension pages and the worker only.
-export async function loadApiKey(): Promise<string> {
-  const value = (await chrome.storage.session.get(API_KEY))[API_KEY];
+// Keys stay in memory-backed session storage, readable by extension pages and the worker only.
+export async function loadApiKey(provider: ProviderId): Promise<string> {
+  const name = keyName(provider);
+  const value = (await chrome.storage.session.get(name))[name];
   return typeof value === 'string' ? value : '';
 }
-export const saveApiKey = (key: string): Promise<void> =>
-  key ? chrome.storage.session.set({ [API_KEY]: key }) : chrome.storage.session.remove(API_KEY);
+export const saveApiKey = (provider: ProviderId, key: string): Promise<void> =>
+  key ? chrome.storage.session.set({ [keyName(provider)]: key }) : chrome.storage.session.remove(keyName(provider));
 
 const ACCOUNT = 'account';
 const accountSchema = z.object({

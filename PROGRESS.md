@@ -18,18 +18,19 @@ Yeni oturum buradan başlar. Son güncelleme: 28 Aralık 2026.
 | Lisans: kod AGPL-3.0, sözlük CC BY-SA 4.0 | Tamam |
 | 0.4.0: Google ile giriş ve cihazlar arası eşitleme | Yazıldı; gerçek hesapla giriş çalıştı, iki cihaz denemesi bekliyor |
 | 0.5.0: "Satır arası" arayüzü (kart, panel, işaretler, ayarlar, simge) | Tamam |
+| 0.6.0: sekiz yapay zekâ sağlayıcısı, kendi anahtarınla | Tamam (yalnızca sahte sunucuyla denendi) |
 | Sunucuda özet | Sunucu tarafı hazır, eklentiye bağlanmadı |
 | Mağaza metinleri, görseller, gizlilik politikası | Hazır, gönderilmedi |
 
-## Son test sonuçları (sürüm 0.5.0)
+## Son test sonuçları (sürüm 0.6.0)
 
 Hepsi Linux'ta, Chromium 159 ve Node 22 ile çalıştı.
 
 | Paket | Sonuç |
 |---|---|
 | Kod kuralları (`npm run lint`) ve tip denetimi | Temiz |
-| Birim (`npm test`) | 183 / 183 |
-| Tarayıcı: ilk akış, kabul senaryoları | 25 / 25 |
+| Birim (`npm test`) | 226 / 226 |
+| Tarayıcı: ilk akış, kabul senaryoları | 26 / 26 |
 | Tarayıcı: genel metin, tekrar ve özet | 11 / 11 |
 | Tarayıcı: izin ve gerçek yan panel | 2 / 2 |
 | Tarayıcı: giriş ve eşitleme | 1 / 1 |
@@ -40,16 +41,16 @@ Hepsi Linux'ta, Chromium 159 ve Node 22 ile çalıştı.
 
 | Ölçü (p95) | Sonuç | Hedef |
 |---|---|---|
-| Çift tıktan ilk görsel yanıta | 14,2 ms | 100 ms |
-| Yerel kart | 42,6 ms | 150 ms |
-| Üzerine gelince kart (250 ms bekleme hariç) | 19,0 ms | 150 ms |
-| Defterde arama (tek ölçüm) | 34,0 ms | yok |
+| Çift tıktan ilk görsel yanıta | 13,7 ms | 100 ms |
+| Yerel kart | 37,5 ms | 150 ms |
+| Üzerine gelince kart (250 ms bekleme hariç) | 10,0 ms | 150 ms |
+| Defterde arama (tek ölçüm) | 36,6 ms | yok |
 
 ## Nasıl doğrulandı?
 
 - **Gerçek yan panel:** testte araç çubuğu tıklandı, `activeTab` izni alındı ve Chrome'un açtığı gerçek panel sayfası bulundu. Panelin içeriği aynı sayfa ayrı sekmede açılarak sınandı.
-- **Test derlemesi:** testler paketin geçici bir kopyasına `127.0.0.1` ve `openrouter.ai` izni ekler; giriş testi için sunucu adresi ve `identity` de eklenir. İzin testi değişmemiş manifestle çalışır. Dağıtım paketinde bu izinler yoktur.
-- **OpenRouter:** yanıtlar yerel sahte sunucudandır.
+- **Test derlemesi:** testler paketin geçici bir kopyasına `127.0.0.1` ve `openrouter.ai` izni, ikinci sağlayıcı testi için `api.anthropic.com` izni ekler; giriş testi için sunucu adresi ve `identity` de eklenir. İzin testi değişmemiş manifestle çalışır. Dağıtım paketinde bu izinler yoktur.
+- **Yapay zekâ sağlayıcıları:** yanıtlar yerel sahte sunucudandır. İstek biçimleri sağlayıcıların belgelerinden alındı.
 - **Eşitleme:** birim ve tarayıcı testleri sahte sunucu kullanır. Sunucunun gerçek adresi testte bu bilgisayara yönlendirilir; istek dışarı çıkmaz. Aynı iki cihaz akışı bir kez `line-server` kodunun kendisine karşı da çalıştırıldı (230 kelime, eşzamanlı düzenleme, silme).
 - **Site izninin geri alınması:** sahte Chrome API'siyle birim testinde sınandı.
 
@@ -59,7 +60,7 @@ Hepsi Linux'ta, Chromium 159 ve Node 22 ile çalıştı.
 - Klavye kısayollarının ve sağ tık menüsünün Chrome tarafından tetiklenmesi (komutların kendisi sınandı)
 - Dil paketi indirme, gerçek Chrome çevirisi ve dil algılama modeli
 - Chrome'un yerel özet modeli: indirme, desteklenen diller ve özet kalitesi (testler sahte API kullanır)
-- Gerçek OpenRouter çağrısı, çeviri ve özet kalitesi, gerçek ücret
+- Hiçbir sağlayıcıya gerçek çağrı: anahtarın kabulü, istek biçimi, çeviri ve özet kalitesi, gerçek ücret
 - Yayındaki sunucuyla iki cihaz arasında eşitleme
 - Windows ve macOS
 
@@ -72,8 +73,12 @@ Hepsi Linux'ta, Chromium 159 ve Node 22 ile çalıştı.
 - WordNet 3.1 `wordnet-db` paketinden alınır.
 - Genel sözlük `@langle/en-tr` paketinin sabitlenmiş sürümünden derlenir (yalnızca veri, CC BY-SA 4.0). FreeDict elendi: veri kalitesi düşük ve GPL.
 - Teknik anlam yalnızca cümlede kanıt varsa öne geçer.
-- Yerel özet ayrı ve kapalı bir seçenektir: yazının dilinde, kaynağa bağlanmadan, saklanmadan. OpenRouter'a kendiliğinden geçmez.
-- Anahtar yalnızca oturumluk saklanır.
+- Yerel özet ayrı ve kapalı bir seçenektir: yazının dilinde, kaynağa bağlanmadan, saklanmadan. Yapay zekâ sağlayıcısına kendiliğinden geçmez.
+- Anahtarlar yalnızca oturumluk saklanır.
+- Sağlayıcı değişince özellik, yeni adrese daha önce izin verilmediyse kapanır; kullanıcı yeniden açar.
+- OpenRouter dışında ücret bildirilmediği için fiyatı bilinmeyen modele istek gitmez; yoksa aylık bütçe çalışmaz.
+- Modelin düşünme ayarını reddettiği istek (400, 404, 422) hiç çalışmadığı için daha az ayarla yeniden gönderilir. Başka hiçbir istek kendiliğinden tekrarlanmaz.
+- Kayıtlardaki `openrouter` kaynağı bütün sağlayıcıları anlatır; eski sürümler ve yedekler bu değeri tanıdığı için değişmedi.
 - İnceleme döngüsü (`review-gate.yml`): Codex inceler, `agent-workflow` birleştirir. Tanımadığı yanıtta birleştirmez, bekler.
 - Eşitleme, her kelimenin son eşitlenen halinin özetini, notunu ve anlam seçimlerini tutar; farkı ve hangi yanın neyi değiştirdiğini bundan bulur; yazma yollarının hiçbiri eşitlemeyi bilmek zorunda değildir.
 - Cümle ve adreslerin eşitlenmesi ayrı ve kapalı bir seçenektir; her cihazda ayrı seçilir.
@@ -90,6 +95,6 @@ Hepsi Linux'ta, Chromium 159 ve Node 22 ile çalıştı.
 | `src/content` | Sayfadaki seçim, işaret, kart, metin çıkarma |
 | `src/panel`, `src/options` | React arayüzleri |
 | `src/ui` | Ortak kart, renkler, yazı tipi, simgeler |
-| `src/providers` | Sözlük, teknik sözlük, WordNet, Chrome AI, OpenRouter |
+| `src/providers` | Sözlük, teknik sözlük, WordNet, Chrome AI, yapay zekâ sağlayıcıları (`chat.ts`) |
 | `tests` | `unit`, `e2e` |
 | `store` | Mağaza metinleri ve görselleri |

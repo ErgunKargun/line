@@ -5,12 +5,13 @@ import { isUsable, pairSupport, type PairSupport } from '../core/capabilities';
 import { toCsv } from '../core/csv';
 import type { MessageKey, Translate } from '../core/i18n';
 import { languageName, LANGUAGES } from '../core/languages';
+import { isServiceOrigin, PROVIDER_IDS, providerPermission, PROVIDERS, type ProviderId, type TokenPrice } from '../core/online-providers';
 import { SERVER } from '../core/server';
-import type { Settings } from '../core/settings';
+import { modelsFor, type ModelChoice, type Settings } from '../core/settings';
 import { parseHostRule } from '../core/url';
 import { downloadTranslator, translatorAvailability } from '../providers/chrome-ai';
 import { localSummaryStatus, type LocalSummaryStatus } from '../providers/chrome-summary';
-import type { ModelInfo } from '../providers/openrouter';
+import type { ModelInfo } from '../providers/chat';
 import type { AccountState } from '../messages';
 import { send } from '../send';
 import { openShared, usePanelEvents, useSettings } from '../ui/hooks';
@@ -25,7 +26,7 @@ interface SectionProps {
 /** The menu. Each id is also the section's address: options.html#reading. */
 const GROUPS = [
   { title: null, items: [{ id: 'languages', name: 'section_languages' }, { id: 'reading', name: 'section_reading' }, { id: 'card', name: 'section_card' }, { id: 'privacy', name: 'section_privacy' }] },
-  { title: 'group_optional', items: [{ id: 'local-summary', name: 'section_local_summary' }, { id: 'openrouter', name: 'section_online' }, { id: 'account', name: 'section_account' }] },
+  { title: 'group_optional', items: [{ id: 'local-summary', name: 'section_local_summary' }, { id: 'ai', name: 'section_online' }, { id: 'account', name: 'section_account' }] },
   { title: 'group_data', items: [{ id: 'data', name: 'section_data' }, { id: 'about', name: 'section_about' }] },
 ] as const;
 type SectionId = (typeof GROUPS)[number]['items'][number]['id'];
@@ -76,7 +77,7 @@ export function Options() {
         {show('card', <Card {...props} />)}
         {show('privacy', <Privacy {...props} />)}
         {show('local-summary', <LocalSummary {...props} />)}
-        {show('openrouter', <Online {...props} />)}
+        {show('ai', <Online {...props} />)}
         {show('account', <AccountSection {...props} />)}
         {show('data', <Data {...props} />)}
         {show('about', <About {...props} />)}
@@ -128,7 +129,7 @@ function About({ t }: SectionProps) {
   );
 }
 
-function Field({ label, help, warn, children }: { label: string; help?: string; warn?: string | null; children: (id: string) => ReactNode }) {
+function Field({ label, help, warn, children }: { label: string; help?: ReactNode; warn?: string | null; children: (id: string) => ReactNode }) {
   const id = `f-${label.replace(/\W+/g, '-')}`;
   return (
     <div className="field">
@@ -230,7 +231,7 @@ function Languages({ settings, t, update }: SectionProps) {
             const parts = [
               p.glossary && t('dir_glossary'), p.wordnet && t('dir_wordnet'),
               p.chrome === 'available' && t('dir_chrome_ready'), p.chrome === 'downloadable' && t('dir_chrome_download'),
-              p.chrome === 'downloading' && t('dir_chrome_downloading'), p.openrouter && t('dir_openrouter'),
+              p.chrome === 'downloading' && t('dir_chrome_downloading'), p.online && PROVIDERS[settings.online.provider].name,
             ].filter(Boolean);
             return (
               <li key={key} data-pair={key}>
@@ -328,7 +329,7 @@ function Privacy({ settings, t, update }: SectionProps) {
   const [message, setMessage] = useState<string | null>(null);
   const refresh = useCallback(async () => {
     const { origins = [] } = await chrome.permissions.getAll();
-    setSites(origins.filter((o) => o !== 'https://openrouter.ai/*'));
+    setSites(origins.filter((o) => !isServiceOrigin(o)));
   }, []);
   useEffect(() => {
     void refresh();
@@ -388,7 +389,7 @@ function Privacy({ settings, t, update }: SectionProps) {
   );
 }
 
-// ---- OpenRouter ------------------------------------------------------------------
+// ---- AI ------------------------------------------------------------------
 
 type UsageSummary = { monthUsd: number; monthRequests: number; monthTokens: number; unknownCost: number };
 
@@ -410,82 +411,151 @@ function LocalSummary({ settings, t, update }: SectionProps) {
 
 function Online({ settings, t, update }: SectionProps) {
   const { online } = settings;
-  const [key, setKey] = useState('');
-  const [hasKey, setHasKey] = useState(false);
-  const [models, setModels] = useState<ModelInfo[]>([]);
+  const { provider } = online;
+  const { name } = PROVIDERS[provider];
   const [message, setMessage] = useState<string | null>(null);
   const [usage, setUsage] = useState<UsageSummary | null>(null);
   const set = (patch: Partial<Settings['online']>) => update({ online: { ...online, ...patch } });
-  const refresh = useCallback(async () => {
-    setHasKey(Boolean(await loadApiKey()));
-    setUsage(await (await openShared()).usage());
-  }, []);
+  const refresh = useCallback(async () => setUsage(await (await openShared()).usage()), []);
   useEffect(() => void refresh(), [refresh]);
   usePanelEvents((e) => e.event === 'words' && void refresh());
 
+  const choose = async (next: ProviderId) => {
+    // Another provider is another recipient: unless its address was allowed before, it has to be turned on by hand.
+    const allowed = await chrome.permissions.contains({ origins: [providerPermission(next)] });
+    setMessage(null);
+    await set({ provider: next, enabled: online.enabled && allowed });
+  };
   const enable = async (on: boolean) => {
-    if (on && !(await chrome.permissions.request({ origins: ['https://openrouter.ai/*'] }).catch(() => false))) return setMessage(t('err_no_permission'));
+    if (on && !(await chrome.permissions.request({ origins: [providerPermission(provider)] }).catch(() => false))) return setMessage(t('err_no_permission'));
     setMessage(null);
     await set({ enabled: on });
-  };
-  const loadModels = async () => {
-    try {
-      const list = await send<ModelInfo[]>({ type: 'load-models' });
-      setModels(list);
-      setMessage(t('models_loaded', { n: list.length }));
-      const chosen = list.filter((m) => m.id === online.wordModel || m.id === online.summaryModel);
-      if (chosen.length) await set({ pricing: Object.fromEntries(chosen.map((m) => [m.id, { prompt: m.prompt, completion: m.completion }])) });
-    } catch (error) {
-      const code = error instanceof Error ? error.message : '';
-      const known: MessageKey = code === 'offline' ? 'err_offline' : code === 'rate_limited' ? 'err_rate_limited' : 'err_provider_down';
-      setMessage(t(known));
-    }
-  };
-  const pickModel = (field: 'wordModel' | 'summaryModel', id: string) => {
-    const other = online[field === 'wordModel' ? 'summaryModel' : 'wordModel'];
-    const price = models.find((m) => m.id === id);
-    const pricing = Object.fromEntries(Object.entries(online.pricing).filter(([k]) => k === other || k === id));
-    if (price) pricing[id] = { prompt: price.prompt, completion: price.completion };
-    void set({ [field]: id, pricing });
-  };
-  const priceOf = (id: string) => {
-    const p = online.pricing[id];
-    if (!id) return undefined;
-    return p ? t('model_price', { in: (p.prompt * 1e6).toFixed(2), out: (p.completion * 1e6).toFixed(2) }) : t('model_price_unknown');
   };
   return (
     <>
       <p>{t('online_help')}</p>
-      <Check label={t('online_enable')} checked={online.enabled} onChange={(on) => void enable(on)} />
+      <Field label={t('provider')} help={t('provider_help')} warn={message}>{(id) => (
+        <select id={id} value={provider} onChange={(e) => void choose(e.target.value as ProviderId)}>
+          {PROVIDER_IDS.map((p) => <option key={p} value={p}>{PROVIDERS[p].name}</option>)}
+        </select>
+      )}</Field>
+      <Check label={t('online_enable', { provider: name })} checked={online.enabled} onChange={(on) => void enable(on)} />
       <p className="hint" data-testid="sent">{t('online_sent', { sentence: online.sendSentence ? t('online_sent_sentence') : '' })}</p>
       <Check label={t('send_sentence')} help={t('send_sentence_help')} checked={online.sendSentence} onChange={(sendSentence) => void set({ sendSentence })} />
-      <Check label={t('allow_collection')} help={t('allow_collection_help')} checked={online.allowDataCollection} onChange={(allowDataCollection) => void set({ allowDataCollection })} />
-      <Field label={t('api_key')} help={t(hasKey ? 'api_key_set' : 'api_key_help')}>{(id) => (
-        <form className="inline" onSubmit={(e) => { e.preventDefault(); if (key.trim()) void saveApiKey(key.trim()).then(() => { setKey(''); void refresh(); }); }}>
-          <input id={id} type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} />
-          <button type="submit" className="secondary" disabled={!key.trim()}>{t('api_key_save')}</button>
-          {hasKey && <button type="button" onClick={() => void saveApiKey('').then(refresh)}>{t('api_key_clear')}</button>}
-        </form>
-      )}</Field>
-      <div className="inline">
-        <button type="button" className="secondary" disabled={!online.enabled} onClick={() => void loadModels()}>{t('load_models')}</button>
-        <span className="hint" role="status">{message}</span>
-      </div>
-      <datalist id="models">{models.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</datalist>
-      {(['wordModel', 'summaryModel'] as const).map((field) => (
-        <Field key={field} label={t(field === 'wordModel' ? 'word_model' : 'summary_model')} {...(priceOf(online[field]) && { help: priceOf(online[field])! })}>{(id) => (
-          <input id={id} key={online[field]} list="models" defaultValue={online[field]} placeholder={t('model_placeholder')} spellCheck={false}
-            onBlur={(e) => e.target.value.trim() !== online[field] && pickModel(field, e.target.value.trim())} />
-        )}</Field>
-      ))}
+      {provider === 'openrouter'
+        ? <Check label={t('allow_collection')} help={t('allow_collection_help')} checked={online.allowDataCollection} onChange={(allowDataCollection) => void set({ allowDataCollection })} />
+        : <p className="hint">{t('provider_terms', { provider: name })}</p>}
+      <ProviderAccess key={provider} online={online} t={t} set={set} />
       <NumberField label={t('budget')} value={online.monthlyBudgetUsd} min={0} max={1000} step={0.5} help={t('usage_note')} onSave={(monthlyBudgetUsd) => void set({ monthlyBudgetUsd })} />
       <NumberField label={t('daily_requests')} value={online.dailyRequests} min={1} max={5000} step={1} onSave={(n) => void set({ dailyRequests: Math.round(n) })} />
       {usage && (
         <p>{t('usage', { requests: usage.monthRequests, tokens: usage.monthTokens.toLocaleString(settings.uiLang), usd: usage.monthUsd.toFixed(4) })}
           {usage.unknownCost > 0 && ` ${t('usage_unknown', { n: usage.unknownCost })}`}</p>
       )}
-      <div><button type="button" className="secondary" onClick={() => void send({ type: 'clear-cache' }).then(() => setMessage(t('cache_cleared')))}>{t('clear_cache')}</button></div>
+      <ClearCache t={t} />
     </>
+  );
+}
+
+function ClearCache({ t }: Pick<SectionProps, 't'>) {
+  const [cleared, setCleared] = useState(false);
+  return (
+    <div className="inline">
+      <button type="button" className="secondary" onClick={() => void send({ type: 'clear-cache' }).then(() => setCleared(true))}>{t('clear_cache')}</button>
+      <span className="hint" role="status">{cleared && t('cache_cleared')}</span>
+    </div>
+  );
+}
+
+const LOAD_ERRORS = ['offline', 'rate_limited', 'no_key', 'unauthorized', 'credits'] as const;
+
+/** Key, models and prices of the chosen provider. */
+function ProviderAccess({ online, t, set }: Pick<SectionProps, 't'> & { online: Settings['online']; set: (patch: Partial<Settings['online']>) => Promise<void> }) {
+  const { provider } = online;
+  const { keysUrl, pricingUrl, start } = PROVIDERS[provider];
+  const listHasPrices = start === null;
+  const choice = modelsFor(online);
+  const [key, setKey] = useState('');
+  const [hasKey, setHasKey] = useState(false);
+  const [models, setModels] = useState<ModelInfo[]>([]);
+  const [message, setMessage] = useState<string | null>(null);
+  const refresh = useCallback(async () => setHasKey(Boolean(await loadApiKey(provider))), [provider]);
+  useEffect(() => void refresh(), [refresh]);
+
+  const save = (patch: Partial<ModelChoice>) => {
+    const next = { ...choice, ...patch };
+    const pricing = Object.fromEntries(Object.entries(next.pricing).filter(([id]) => id === next.word || id === next.summary));
+    return set({ models: { ...online.models, [provider]: { ...next, pricing } } });
+  };
+  const storeKey = async (value: string) => {
+    await saveApiKey(provider, value);
+    setKey('');
+    await refresh();
+  };
+  const loadModels = async () => {
+    try {
+      const list = await send<ModelInfo[]>({ type: 'load-models' });
+      setModels(list);
+      setMessage(t('models_loaded', { n: list.length }));
+      const priced = list.flatMap((m) => (m.price && (m.id === choice.word || m.id === choice.summary) ? [[m.id, m.price] as const] : []));
+      if (priced.length) await save({ pricing: { ...choice.pricing, ...Object.fromEntries(priced) } });
+    } catch (error) {
+      const code = LOAD_ERRORS.find((c) => error instanceof Error && c === error.message);
+      setMessage(t(code ? `err_${code}` : 'err_provider_down'));
+    }
+  };
+  const pick = (field: 'word' | 'summary', id: string) => {
+    const price = models.find((m) => m.id === id)?.price ?? choice.pricing[id] ?? (start?.model === id ? start.price : null);
+    void save({ [field]: id, pricing: { ...choice.pricing, ...(price && { [id]: price }) } });
+  };
+  const priceText = (id: string) => {
+    const p = choice.pricing[id];
+    return p ? t('model_price', { in: perMillion(p.prompt), out: perMillion(p.completion) }) : t('model_price_unknown');
+  };
+  return (
+    <>
+      <Field label={t('api_key')} help={<>{t(hasKey ? 'api_key_set' : 'api_key_help')} <a href={keysUrl} target="_blank" rel="noreferrer">{t('api_key_get')}</a></>}>{(id) => (
+        <form className="inline" onSubmit={(e) => { e.preventDefault(); if (key.trim()) void storeKey(key.trim()); }}>
+          <input id={id} type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} />
+          <button type="submit" className="secondary" disabled={!key.trim()}>{t('api_key_save')}</button>
+          {hasKey && <button type="button" onClick={() => void storeKey('')}>{t('api_key_clear')}</button>}
+        </form>
+      )}</Field>
+      <div className="inline">
+        <button type="button" className="secondary" disabled={!online.enabled || (!listHasPrices && !hasKey)} onClick={() => void loadModels()}>{t('load_models')}</button>
+        <span className="hint" role="status">{message}</span>
+      </div>
+      <datalist id="models">{models.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</datalist>
+      {(['word', 'summary'] as const).map((field) => (
+        <Field key={field} label={t(field === 'word' ? 'word_model' : 'summary_model')} help={listHasPrices && choice[field] && priceText(choice[field])}>{(id) => (
+          <input id={id} key={choice[field]} list="models" defaultValue={choice[field]} placeholder={t('model_placeholder')} spellCheck={false}
+            onBlur={(e) => e.target.value.trim() !== choice[field] && pick(field, e.target.value.trim())} />
+        )}</Field>
+      ))}
+      {!listHasPrices && [...new Set([choice.word, choice.summary])].filter(Boolean).map((model) => (
+        <PriceField key={model} model={model} price={choice.pricing[model]} pricingUrl={pricingUrl} t={t} onSave={(price) => void save({ pricing: { ...choice.pricing, [model]: price } })} />
+      ))}
+    </>
+  );
+}
+
+const perMillion = (usd: number): string => String(Number((usd * 1e6).toFixed(4)));
+
+/** For providers whose list has no prices. Without one the monthly budget could not be kept. */
+function PriceField({ model, price, pricingUrl, t, onSave }: Pick<SectionProps, 't'> & { model: string; price: TokenPrice | undefined; pricingUrl: string; onSave: (price: TokenPrice) => void }) {
+  const [input, setInput] = useState(price ? perMillion(price.prompt) : '');
+  const [output, setOutput] = useState(price ? perMillion(price.completion) : '');
+  const save = () => {
+    const [prompt, completion] = [input, output].map((v) => (v.trim() === '' ? NaN : Number(v) / 1e6)) as [number, number];
+    if (prompt >= 0 && completion >= 0 && (prompt !== price?.prompt || completion !== price.completion)) onSave({ prompt, completion });
+  };
+  return (
+    <Field label={t('price_of', { model })} warn={price ? null : t('price_needed')} help={<>{t('price_help')} <a href={pricingUrl} target="_blank" rel="noreferrer">{t('price_page')}</a></>}>{(id) => (
+      <div className="inline">
+        <label>{t('price_input')}<input id={id} type="number" min={0} step="any" value={input} aria-label={`${model}: ${t('price_input')}`} onChange={(e) => setInput(e.target.value)} onBlur={save} /></label>
+        <label>{t('price_output')}<input type="number" min={0} step="any" value={output} aria-label={`${model}: ${t('price_output')}`} onChange={(e) => setOutput(e.target.value)} onBlur={save} /></label>
+      </div>
+    )}</Field>
   );
 }
 

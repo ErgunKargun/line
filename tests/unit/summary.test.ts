@@ -29,7 +29,7 @@ const good = async (_: unknown, init?: RequestInit) => {
 
 beforeEach(async () => {
   store = await Store.open(`s${++n}`);
-  settings = parseSettings({ online: { enabled: true, summaryModel: 'test/summary', wordModel: 'test/word' } });
+  settings = parseSettings({ online: { enabled: true, models: { openrouter: { summary: 'test/summary', word: 'test/word' } } } });
   fetchFn = vi.fn<typeof fetch>(good);
   progress.mockReset();
   const notebook = new Notebook({ store, settings: async () => settings, apiKey: async () => 'sk-test', onlineAllowed: async () => true, changed: () => undefined, fetchFn: fetchFn as unknown as typeof fetch });
@@ -78,7 +78,7 @@ describe('summarizer', () => {
     expect(await summarizer.summarize(blocks, settings)).toMatchObject({ fromCache: true });
     expect(fetchFn).toHaveBeenCalledTimes(1);
     expect(Object.keys(userOf(fetchFn.mock.calls[0]![1])).sort()).toEqual(['blocks', 'learningLang', 'nativeLang']);
-    settings = { ...settings, online: { ...settings.online, summaryModel: 'test/other' } };
+    settings = parseSettings({ online: { enabled: true, models: { openrouter: { summary: 'test/other' } } } });
     await summarizer.summarize(blocks, settings);
     expect(fetchFn).toHaveBeenCalledTimes(2);
   });

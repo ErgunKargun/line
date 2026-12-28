@@ -58,7 +58,7 @@ Kısayollar `chrome://extensions/shortcuts` sayfasından değişir. Seçime sağ
 
 ## Neyi, nereden buluyor?
 
-Önce defterine, sonra paketteki sözlüklere bakar. OpenRouter'ı veya Chrome çevirisini açtıysan sonra onları kullanır.
+Önce defterine, sonra paketteki sözlüklere bakar. Bir yapay zekâ sağlayıcısını veya Chrome çevirisini açtıysan sonra onları kullanır.
 
 | Kaynak | Kapsam | Ağ |
 |---|---|---|
@@ -67,7 +67,7 @@ Kısayollar `chrome://extensions/shortcuts` sayfasından değişir. Seçime sağ
 | **WordNet 3.1** | 147.145 İngilizce kelimenin İngilizce tanımı | Yok |
 | **Chrome çevirisi** | Sözlükte olmayanlar için cihaz üzerinde çeviri. Dil paketi Ayarlar'dan bir kez indirilir; panel veya ayarlar sayfası açıkken çalışır. | Yalnızca paket indirme |
 | **Chrome yerel özeti** | İsteğe bağlı. Yazının özeti, yazının dilinde. | Yok (model ilk kullanımda iner) |
-| **OpenRouter** | İsteğe bağlı. Cümleye göre çeviri, tanım ve özet. Kendi anahtarın ve ücretin. | Var |
+| **Yapay zekâ sağlayıcısı** | İsteğe bağlı. Cümleye göre çeviri, tanım ve özet. Kendi anahtarın ve ücretin. | Var |
 
 Paketteki sözlük, kelimenin çevresindeki sözcüklere bakarak anlamları sıralar ama doğru anlamı garanti etmez. Birden çok anlam varsa kart bunu söyler ve diğerlerini seçmene izin verir.
 
@@ -75,9 +75,15 @@ Arayüz *Atkinson Hyperlegible Next* yazı tipiyle gelir; dosyaları paketin iç
 
 **Lisanslar.** Sözlük verisi Wiktionary ve Vikisözlük'ten türetilmiş `@langle/en-tr` paketinden gelir; bazı anlamları ve sıralamayı yapay zekâ üretmiştir. Veri ve türetilen dosyalar CC BY-SA 4.0 lisanslıdır (`dictionary/LICENSE.txt`). WordNet, Princeton University'nin lisansıyla dağıtılır (`wordnet/LICENSE.txt`). Yazı tipi SIL Open Font License 1.1 lisanslıdır (`font/LICENSE.txt`).
 
-### OpenRouter'ı açmak
+### Yapay zekâyı açmak
 
-Ayarlar → *OpenRouter* → aç, anahtarını gir, *Model listesini getir*, kelime ve özet modelini ayrı seç. Anahtar yalnızca oturum boyunca `chrome.storage.session` içinde durur; Chrome'u kapatınca yeniden girersin. Aylık bütçe ve günlük istek sınırı bu cihazda hesaplanır. Kesin sınır için OpenRouter'da anahtarın kendisine limit koy.
+Ayarlar → *Yapay zekâ* → sağlayıcını seç, aç ve anahtarını gir. OpenRouter, OpenAI, Anthropic (Claude), Google Gemini, Groq, xAI (Grok), DeepSeek ve Mistral çalışır. Aynı anda biri etkindir; her birinin modelleri ayrı hatırlanır.
+
+- Kelime ve özet modelini ayrı seçebilirsin. OpenRouter dışındakiler ucuz bir modelle hazır gelir.
+- Aylık bütçe model fiyatıyla hesaplanır. OpenRouter fiyatı listesinde verir. Ötekilerde önerilen modelin fiyatı 28 Aralık 2026 tarihlidir; başka model seçersen fiyatı sen yazarsın, yazana kadar istek gitmez.
+- Modelden yanıt vermeden önce ücretli "düşünme" yapmaması istenir. Buna izin vermeyen modelde en düşük düzey kullanılır.
+- Anahtarlar yalnızca oturum boyunca `chrome.storage.session` içinde durur; Chrome'u kapatınca yeniden girersin. Her anahtar yalnızca kendi sağlayıcısına gider.
+- Kesin harcama sınırı için sağlayıcının sitesinde anahtara limit koy.
 
 ## Tekrar
 
@@ -95,9 +101,9 @@ Karta bakmak yanıt sayılmaz. Sekmenin altında zamanı gelen kelime sayısı g
 
 **Özet** sekmesi yazının tamamını baştan sona özetler: bir ana fikir ve 3–5 önemli nokta, iki dilde. Kaydettiğin kelimelerle veya onların geçtiği paragrafla sınırlı değildir. Uzun yazıyı bölümlere ayırır, sonra tek özette birleştirir. İstersen yalnızca seçtiğin bölümü de özetletebilirsin.
 
-İki dilde özet OpenRouter ister ve yalnızca düğmeye basınca çalışır. Önce gönderilecek metni, istek sayısını, modeli ve tahmini tüketimi gösterir. Her madde kaynak paragrafa bağlıdır; yazıda olmayan bir paragrafa atıf yapan yanıt reddedilir. Sayı veya olumsuzluk iki dilde uyuşmazsa madde işaretlenir. Bu denetim basit bir ön kontroldür, çevirinin doğru olduğunu kanıtlamaz. Aynı yazı, dil çifti ve model için ikinci kez istek gitmez.
+İki dilde özet bir yapay zekâ sağlayıcısı ister ve yalnızca düğmeye basınca çalışır. Önce gönderilecek metni, istek sayısını, modeli ve tahmini tüketimi gösterir. Her madde kaynak paragrafa bağlıdır; yazıda olmayan bir paragrafa atıf yapan yanıt reddedilir. Sayı veya olumsuzluk iki dilde uyuşmazsa madde işaretlenir. Bu denetim basit bir ön kontroldür, çevirinin doğru olduğunu kanıtlamaz. Aynı yazı, dil çifti ve model için ikinci kez istek gitmez.
 
-**Bu bilgisayarda özet.** Ayarlardan açarsan Chrome'un kendi modeli yazıyı bilgisayarında özetler. Anahtar ve ücret istemez, metin dışarı çıkmaz, özet kaydedilmez. Kapalı gelir. Özet yazının dilinde olur; hangi dillerin çalıştığını Chrome belirler, Türkçe yoktur. Maddeler kaynak paragrafa bağlanmaz ve doğruluk denetiminden geçmez; Chrome bu bilgiyi vermiyor. Model ilk kullanımda iner ve güçlü bir bilgisayar ister. Ayarlar bilgisayarın uygun olup olmadığını Chrome'a sorar ve gösterir; uygun değilse seçenek açılamaz. OpenRouter'a kendiliğinden geçilmez.
+**Bu bilgisayarda özet.** Ayarlardan açarsan Chrome'un kendi modeli yazıyı bilgisayarında özetler. Anahtar ve ücret istemez, metin dışarı çıkmaz, özet kaydedilmez. Kapalı gelir. Özet yazının dilinde olur; hangi dillerin çalıştığını Chrome belirler, Türkçe yoktur. Maddeler kaynak paragrafa bağlanmaz ve doğruluk denetiminden geçmez; Chrome bu bilgiyi vermiyor. Model ilk kullanımda iner ve güçlü bir bilgisayar ister. Ayarlar bilgisayarın uygun olup olmadığını Chrome'a sorar ve gösterir; uygun değilse seçenek açılamaz. Yapay zekâ sağlayıcısına kendiliğinden geçilmez.
 
 ## Hesap ve eşitleme
 
@@ -123,7 +129,7 @@ Sunucu ayrı ve kapalı bir depodadır (`line-server`). Adresi `src/core/server.
 | `sidePanel` | Yan panel | Her zaman |
 | `contextMenus` | Sağ tık menüsünde seçimi eklemek | Her zaman |
 | Site erişimi (isteğe bağlı) | "Bu sitede hep açık" | Yalnızca onayladığın site |
-| `openrouter.ai` (isteğe bağlı) | Çeviri ve özet | Yalnızca OpenRouter'ı açınca |
+| Seçtiğin sağlayıcının adresi (isteğe bağlı) | Çeviri ve özet | Yalnızca o sağlayıcıyı açınca |
 | Eşitleme sunucusu (isteğe bağlı) | Hesap ve eşitleme | Giriş düğmesine basınca |
 
 Parola ve form alanları, düzenleyiciler, kod blokları, gizli öğeler ile posta, ödeme ve hesap siteleri okunmaz. "Hiç çalışmasın" listesi her izinden önce gelir.
@@ -133,13 +139,13 @@ Parola ve form alanları, düzenleyiciler, kod blokları, gizli öğeler ile pos
 | Veri | Durduğu yer | Dışarı çıkar mı? |
 |---|---|---|
 | Kelime, anlam, not, tekrar tarihi | Bu cihaz; giriş yaptıysan eşitleme sunucusu | Yalnızca giriş yaparsan veya dışa aktarırsan |
-| Kaynak cümle ve çevresi | Bu cihaz; ayardan kapatılabilir | OpenRouter açıksa ve cümle gönderimi açıksa seçimin geçtiği kısaltılmış tek cümle. Eşitlemede yalnızca ayrıca seçersen |
+| Kaynak cümle ve çevresi | Bu cihaz; ayardan kapatılabilir | Yapay zekâ ve cümle gönderimi açıksa seçimin geçtiği kısaltılmış tek cümle. Eşitlemede yalnızca ayrıca seçersen |
 | Sayfa adresi ve başlığı | Bu cihaz | Yalnızca eşitlemede ayrıca seçersen |
-| Makale metni | Kalıcı tutulmaz | Yalnızca OpenRouter özeti için, önizleyip onayladığında |
-| API anahtarı | Oturum belleği | Yalnızca `openrouter.ai`; yedeğe ve CSV'ye girmez |
-| Özetler | OpenRouter özeti bu cihazda önbellekte; yerel özet saklanmaz | Hayır |
+| Makale metni | Kalıcı tutulmaz | Yalnızca yapay zekâ özeti için, önizleyip onayladığında |
+| API anahtarları | Oturum belleği | Her biri yalnızca kendi sağlayıcısına; yedeğe ve CSV'ye girmez |
+| Özetler | Yapay zekâ özeti bu cihazda önbellekte; yerel özet saklanmaz | Hayır |
 
-OpenRouter istekleri varsayılan olarak veri toplamayan sağlayıcılarla sınırlanır. Yerel moddan kendiliğinden harici servise geçilmez.
+OpenRouter istekleri varsayılan olarak veri toplamayan sağlayıcılarla sınırlanır. Öteki sağlayıcılarda kendi koşulları geçerlidir. Yerel moddan kendiliğinden harici servise geçilmez.
 
 ## Testler
 
@@ -147,7 +153,7 @@ OpenRouter istekleri varsayılan olarak veri toplamayan sağlayıcılarla sını
 npm run check
 ```
 
-Bu komut kod kurallarını, tip denetimini, birim testlerini, derlemeyi ve tarayıcı testlerini çalıştırır. Tarayıcı testleri için bir kez `npx playwright install chromium` gerekir. OpenRouter yanıtları yerel bir sahte sunucudan gelir; ücretli çağrı yapılmaz. Son sonuçlar: [PROGRESS.md](PROGRESS.md). Çalışma kuralları: [AGENTS.md](AGENTS.md). Bağımsız inceleme: [docs/REVIEW_PROMPT.md](docs/REVIEW_PROMPT.md). Mağaza başvurusu: [store/BASVURU.md](store/BASVURU.md). Gizlilik: [PRIVACY.md](PRIVACY.md).
+Bu komut kod kurallarını, tip denetimini, birim testlerini, derlemeyi ve tarayıcı testlerini çalıştırır. Tarayıcı testleri için bir kez `npx playwright install chromium` gerekir. Sağlayıcı yanıtları yerel bir sahte sunucudan gelir; ücretli çağrı yapılmaz. Son sonuçlar: [PROGRESS.md](PROGRESS.md). Çalışma kuralları: [AGENTS.md](AGENTS.md). Bağımsız inceleme: [docs/REVIEW_PROMPT.md](docs/REVIEW_PROMPT.md). Mağaza başvurusu: [store/BASVURU.md](store/BASVURU.md). Gizlilik: [PRIVACY.md](PRIVACY.md).
 
 ## Elle doğrulanacaklar
 
@@ -157,11 +163,11 @@ Otomasyon Chrome'un kendi izin pencerelerine basamaz. Kurulumdan sonra bir kez d
 2. Ayarlar → *Gizlilik ve siteler* → *Hep açık olduğu siteler* → **Kaldır**. Açık sayfadaki işaretler kaybolmalı; yenileyince Satır başlamamalı.
 3. Bir ifade seçip `Alt+Shift+K`'ye bas, sonra başka bir ifadede sağ tık menüsünü dene.
 4. Ayarlar → *Diller* → *Çeviri yönleri* → **İndir**. Paket inince sözlükte olmayan bir kelimenin Türkçe karşılığı panel açıkken gelmeli.
-5. OpenRouter kullanacaksan kendi anahtarınla bir kelime ve kısa bir özet dene.
+5. Yapay zekâ kullanacaksan seçtiğin sağlayıcının anahtarıyla bir kelime ve kısa bir özet dene.
 
 ## Bilinen sınırlar
 
-- Yalnızca İngilizce ↔ Türkçe yerel olarak hazırdır. Diğer diller Chrome dil paketi veya OpenRouter ister.
+- Yalnızca İngilizce ↔ Türkçe yerel olarak hazırdır. Diğer diller Chrome dil paketi veya yapay zekâ sağlayıcısı ister.
 - PDF görüntüleyici, Chrome Web Mağazası, `chrome://` sayfaları ve gömülü çerçeveler (iframe) desteklenmez.
 - Sayfadaki cümle değiştiyse Satır yer tahmin etmez; kelime defterde kalır, sayfada işaretlenmez.
 - Eşitleme yoktur. Başka cihaza JSON yedeğiyle geçilir.

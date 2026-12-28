@@ -1,11 +1,11 @@
 import type { Block } from '../core/article';
-import type { Settings } from '../core/settings';
+import { modelsFor, type Settings } from '../core/settings';
 import {
   checkPoint, mergePrompt, planSummary, pointLimits, sectionHash, sectionPrompt, summaryCacheKey, summaryJsonSchema, validateSummary,
   type RawSummary, type Summary, type SummaryReply,
 } from '../core/summary';
 import type { Store } from '../db/store';
-import { chatJson, ProviderError } from '../providers/openrouter';
+import { chatJson, ProviderError } from '../providers/chat';
 import type { Notebook } from './notebook';
 
 interface Deps {
@@ -32,7 +32,7 @@ export class Summarizer {
   /** Runs only after an explicit click. Text lives in memory for the call; only summaries are cached. */
   async summarize(blocks: readonly Block[], settings: Settings): Promise<SummaryReply> {
     const { nativeLang, activeLearning: learningLang } = settings;
-    const model = settings.online.summaryModel;
+    const model = modelsFor(settings.online).summary;
     const plan = planSummary(blocks);
     const finalKey = summaryCacheKey(plan.hash, `${nativeLang}-${learningLang}`, model, 'final');
     const cached = (await this.deps.store.cached(finalKey)) as Summary | undefined;
@@ -52,7 +52,7 @@ export class Summarizer {
     const awake = setInterval(() => void globalThis.chrome?.runtime?.getPlatformInfo?.(), 20_000);
     try {
       const { nativeLang, activeLearning: learningLang } = settings;
-      const model = settings.online.summaryModel;
+      const model = modelsFor(settings.online).summary;
       const { sections } = plan;
       const single = sections.length === 1;
       const parts: RawSummary[] = [];
@@ -112,13 +112,14 @@ export class Summarizer {
   }
 
   private async call(system: string, user: unknown, ids: ReadonlySet<string>, limits: { min: number; max: number }, settings: Settings, signal: AbortSignal): Promise<RawSummary> {
-    const { online } = settings;
+    const { provider, allowDataCollection } = settings.online;
+    const model = modelsFor(settings.online).summary;
     if (signal.aborted) throw new ProviderError('cancelled');
-    const key = await this.deps.notebook.authorize(settings, online.summaryModel, Math.ceil(JSON.stringify(user).length / 3.3) + 600, 900);
-    return this.deps.notebook.metered('summary', online.summaryModel, settings, () =>
+    const key = await this.deps.notebook.authorize(settings, model, Math.ceil(JSON.stringify(user).length / 3.3) + 600, 900);
+    return this.deps.notebook.metered('summary', model, settings, () =>
       chatJson({
-        key, model: online.summaryModel, system, user, schemaName: 'satir_summary', jsonSchema: summaryJsonSchema,
-        validate: (v) => validateSummary(v, ids, limits), maxTokens: 3000, timeoutMs: TIMEOUT, allowDataCollection: online.allowDataCollection, signal,
+        provider, key, model, system, user, schemaName: 'satir_summary', jsonSchema: summaryJsonSchema,
+        validate: (v) => validateSummary(v, ids, limits), maxTokens: 3000, timeoutMs: TIMEOUT, allowDataCollection, signal,
       }, this.deps.fetchFn));
   }
 }

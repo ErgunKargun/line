@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react';
 import type { Block } from '../core/article';
 import type { MessageKey } from '../core/i18n';
 import { loadApiKey } from '../background/settings-store';
+import { PROVIDERS } from '../core/online-providers';
+import { modelsFor } from '../core/settings';
 import { planSummary, wordCount, type SummaryPoint, type SummaryReply } from '../core/summary';
 import type { ExtractReply, ScrollResult } from '../messages';
-import { estimateCost } from '../providers/openrouter';
+import { estimateCost } from '../providers/chat';
 import { send } from '../send';
 import { usePanelEvents } from '../ui/hooks';
 import { Icon } from '../ui/Icon';
@@ -25,13 +27,15 @@ export function SummaryView(props: ViewProps) {
   const [state, setState] = useState<State>(IDLE);
   const [hasKey, setHasKey] = useState<boolean | null>(null);
   const { online } = settings;
-  useEffect(() => void loadApiKey().then((k) => setHasKey(Boolean(k))), [settings, state.step]);
+  const { summary: model, pricing } = modelsFor(online);
+  const providerName = PROVIDERS[online.provider].name;
+  useEffect(() => void loadApiKey(online.provider).then((k) => setHasKey(Boolean(k))), [online.provider, settings, state.step]);
   usePanelEvents((e) => {
     if (e.event === 'summary') setState((s) => (s.step === 'running' ? { ...s, ...e.progress } : s));
   });
   if (!docKey || active.tabId === null) return <section className="summary"><p>{t('summary_needs_page')}</p></section>;
   const { tabId } = active;
-  const ready = online.enabled && hasKey && online.summaryModel !== '';
+  const ready = online.enabled && hasKey && model !== '';
 
   const prepare = async (scope: Scope) => {
     const found = await send<ExtractReply | undefined>({ type: 'to-page', tabId, command: { type: 'extract', scope } }).catch(() => undefined);
@@ -74,15 +78,15 @@ export function SummaryView(props: ViewProps) {
       );
     }
     const plan = planSummary(state.blocks);
-    const cost = estimateCost(online.pricing[online.summaryModel], plan.promptTokens, plan.completionTokens);
+    const cost = estimateCost(pricing[model], plan.promptTokens, plan.completionTokens);
     const tokens = (plan.promptTokens + plan.completionTokens).toLocaleString(settings.uiLang);
     return (
       <section className="summary">
         {heading}
-        {local && <>{local}<h2>OpenRouter</h2></>}
+        {local && <>{local}<h2>{providerName}</h2></>}
         <p>{t(state.scope === 'article' ? 'summary_scope' : 'summary_scope_selection', { blocks: state.blocks.length, words: wordCount(state.blocks), requests: plan.requests })}</p>
         {ready ? (
-          <p>{t('summary_scope_model', { model: online.summaryModel })}<br />
+          <p>{t('summary_scope_model', { provider: providerName, model })}<br />
             {cost === null ? t('summary_estimate_unknown', { tokens }) : t('summary_estimate', { tokens, usd: cost.toFixed(4) })}</p>
         ) : <p>{t('summary_needs_online')} <button type="button" className="link" onClick={() => void chrome.runtime.openOptionsPage()}>{t('settings')}</button></p>}
         <p className="hint">{t('summary_not_sent')}</p>
@@ -116,7 +120,7 @@ export function SummaryView(props: ViewProps) {
         <div>{summary.points.map((p, i) => <Point key={i} point={p} native={summary.nativeLang} learning={summary.learningLang} t={t} tabId={tabId} />)}</div>
         <p className="hint">
           {t(state.scope === 'article' ? 'summary_of_article' : 'summary_of_selection', { words: state.words })}<br />
-          {fromCache ? t('summary_cached') : t('source_openrouter')} · {summary.model}
+          {t(fromCache ? 'summary_cached' : 'source_openrouter')} · {summary.model}
         </p>
         {terms.length > 0 && (
           <>

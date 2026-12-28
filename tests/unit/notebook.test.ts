@@ -52,7 +52,7 @@ beforeEach(async () => {
 afterEach(() => store.close());
 
 const goOnline = (patch: Partial<Settings['online']> = {}) => {
-  settings = parseSettings({ online: { enabled: true, sendSentence: true, wordModel: 'test/word', ...patch } });
+  settings = parseSettings({ online: { enabled: true, sendSentence: true, models: { openrouter: { word: 'test/word' } }, ...patch } });
 };
 
 describe('saving', () => {
@@ -207,8 +207,9 @@ describe('remote lookup', () => {
   });
 
   it.each([
-    [401, 'unauthorized', 'failed'], [402, 'credits', 'failed'], [404, 'no_endpoint', 'failed'], [429, 'rate_limited', 'failed'], [502, 'provider_down', 'uncertain'],
-  ] as const)('HTTP %i becomes %s and keeps the record', async (status, error, state) => {
+    // A refused request is offered again without the settings the model may not know; nothing else is.
+    [401, 'unauthorized', 'failed', 1], [402, 'credits', 'failed', 1], [404, 'no_endpoint', 'failed', 3], [429, 'rate_limited', 'failed', 1], [502, 'provider_down', 'uncertain', 1],
+  ] as const)('HTTP %i becomes %s and keeps the record', async (status, error, state, requests) => {
     goOnline();
     fetchFn.mockImplementation(async () => new Response('{}', { status }));
     const card = await notebook.save(pick('thorough', 'A thorough look.'));
@@ -217,7 +218,7 @@ describe('remote lookup', () => {
     expect(after.enrichment).toEqual({ state, error });
     expect(after.learningDefinition?.source).toBe('wordnet');
     await notebook.save(pick('thorough', 'A thorough look.'));
-    expect(fetchFn).toHaveBeenCalledTimes(1);
+    expect(fetchFn).toHaveBeenCalledTimes(requests);
   });
 
   it.each([
@@ -244,6 +245,26 @@ describe('remote lookup', () => {
     await settle();
     expect((await notebook.card(blocked.encounterId!))!.enrichment.error).toBe('quota');
     expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks the chosen provider, and only with a known price', async () => {
+    const card = async (surface: string) => {
+      const { encounterId } = await notebook.save(pick(surface, `A ${surface} look.`));
+      await settle();
+      return (await notebook.card(encounterId!))!.enrichment;
+    };
+    goOnline({ provider: 'openai', models: { openai: { word: 'unpriced', summary: '', pricing: {} } } });
+    fetchFn.mockImplementation(reply());
+    expect(await card('thorough')).toEqual({ state: 'failed', error: 'no_model' });
+    expect(fetchFn).not.toHaveBeenCalled();
+    goOnline({ provider: 'openai' });
+    expect((await card('reluctant')).state).toBe('done');
+    expect(fetchFn.mock.calls.map((c) => c[0])).toEqual(['https://api.openai.com/v1/chat/completions']);
+    // The answer names no cost here, so it is worked out from the price: 10 tokens in, 5 out.
+    fetchFn.mockImplementation(async (u, i) => { const r = await (await reply()(u, i)).json(); delete r.usage.cost; return Response.json(r); });
+    const before = (await store.usage()).monthUsd;
+    await card('meticulous');
+    expect((await store.usage()).monthUsd - before).toBeCloseTo(10 * 0.1e-6 + 5 * 0.5e-6, 9);
   });
 
   it('can be cancelled', async () => {

@@ -16,7 +16,7 @@ Testi atlama, gevşetme veya karantinaya alma. Bilinen bir eksik varsa `PROGRESS
 
 ## Değişmez güvenlik ve gizlilik kuralları
 
-- API anahtarı yalnızca `chrome.storage.session` içinde durur ve yalnızca `https://openrouter.ai` adresine gider. İçerik betiğine, loga, yedeğe, CSV'ye, eşitlenen depolamaya veya pakete girmez.
+- API anahtarları yalnızca `chrome.storage.session` içinde durur. Her anahtar yalnızca kendi sağlayıcısının `src/core/online-providers.ts` içindeki adresine gider. İçerik betiğine, loga, yedeğe, CSV'ye, eşitlenen depolamaya veya pakete girmez.
 - Sayfa adresi, kimlik bilgisi ve makale gövdesi kelime sorgusuna girmez.
 - Yerel moddan harici servise kendiliğinden geçilmez. Ağ sonucu belirsizse ücretli istek yeniden gönderilmez.
 - Makale metni kalıcı tutulmaz. Cümle saklama kapalıysa cümle ve çevresi de tutulmaz.
@@ -33,7 +33,7 @@ Sınırları `eslint.config.js` denetler. Yeni bir istisna gerekiyorsa önce bur
 |---|---|---|
 | `src/core` | Saf kurallar ve tipler | `db` ve `providers` (`background`, `cards` ve arayüz yasak) |
 | `src/data` | Paketteki küçük sözlük verisi | hiçbiri |
-| `src/providers` | Sözlükler, Chrome çevirisi, OpenRouter | `core`, `data` |
+| `src/providers` | Sözlükler, Chrome çevirisi, yapay zekâ sağlayıcıları | `core`, `data` |
 | `src/db` | IndexedDB defteri | `core` |
 | `src/cards` | Kayıttan kart ve soru üretme | `core`, `data`, `db`, `providers` |
 | `src/background` | Service worker: izin, kayıt, özet | `core`, `data`, `db`, `providers`, `cards` |

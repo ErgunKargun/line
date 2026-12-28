@@ -1,3 +1,4 @@
+/** `openrouter` stands for every AI provider. The value is older than the others and stays, because saved words and older versions use it. */
 export type FieldSource = 'manual' | 'glossary' | 'dictionary' | 'wordnet' | 'chrome-translator' | 'openrouter';
 
 /** Provider contract. Providers never return ids, page positions or source quotes. */

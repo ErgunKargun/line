@@ -1,11 +1,28 @@
 import { z } from 'zod';
 import type { DirectionPrefs } from './language';
+import { PROVIDER_IDS, PROVIDERS, type ProviderId } from './online-providers';
 
 export const CARD_FIELDS = ['partOfSpeech', 'translation', 'learningDefinition', 'sourceExplanation', 'contextNote', 'example'] as const;
 export type CardField = (typeof CARD_FIELDS)[number];
 
 const lang = z.string().regex(/^[a-z]{2,3}$/);
 const defaultFields = CARD_FIELDS.map((id) => ({ id, visible: id !== 'example' }));
+
+const modelChoice = z.object({
+  word: z.string().max(200).default(''),
+  summary: z.string().max(200).default(''),
+  /** USD per token: from the provider's public list, or typed by the user. */
+  pricing: z.record(z.string(), z.object({ prompt: z.number().min(0), completion: z.number().min(0) })).default({}),
+});
+export type ModelChoice = z.infer<typeof modelChoice>;
+
+/** Until 0.5 OpenRouter was the only provider and its models sat directly in `online`. */
+function nestModels(raw: unknown): unknown {
+  const old = z.looseObject({ wordModel: z.string().default(''), summaryModel: z.string().default(''), pricing: z.unknown() }).safeParse(raw);
+  if (!old.success || old.data.models || !(old.data.wordModel || old.data.summaryModel)) return raw;
+  const { wordModel: word, summaryModel: summary, pricing, ...rest } = old.data;
+  return { ...rest, models: { openrouter: { word, summary, pricing } } };
+}
 
 export const settingsSchema = z.object({
   version: z.literal(1).default(1),
@@ -32,19 +49,17 @@ export const settingsSchema = z.object({
   localSummary: z.boolean().default(false),
   /** Lets sentences and page addresses leave with the synced words. */
   syncContext: z.boolean().default(false),
-  online: z
+  online: z.preprocess(nestModels, z
     .object({
       enabled: z.boolean().default(false),
+      provider: z.enum(PROVIDER_IDS).default('openrouter'),
       sendSentence: z.boolean().default(false),
       allowDataCollection: z.boolean().default(false),
-      wordModel: z.string().max(200).default(''),
-      summaryModel: z.string().max(200).default(''),
+      models: z.partialRecord(z.enum(PROVIDER_IDS), modelChoice).default({}),
       monthlyBudgetUsd: z.number().min(0).max(1000).default(1),
       dailyRequests: z.number().int().min(1).max(5000).default(200),
-      /** USD per token, copied from the public model list when the user loads it. */
-      pricing: z.record(z.string(), z.object({ prompt: z.number(), completion: z.number() })).default({}),
     })
-    .prefault({}),
+    .prefault({})),
 });
 
 export type Settings = z.infer<typeof settingsSchema>;
@@ -59,6 +74,12 @@ export function parseSettings(raw: unknown): Settings {
   const seen = new Set(s.cardFields.map((f) => f.id));
   const cardFields = [...new Map([...s.cardFields, ...defaultFields.filter((f) => !seen.has(f.id))].map((f) => [f.id, f])).values()];
   return { ...s, learningLangs, activeLearning, cardFields };
+}
+
+/** The models of the chosen provider; before the user picks any, its inexpensive starting model. */
+export function modelsFor({ provider, models }: { provider: ProviderId; models: Settings['online']['models'] }): ModelChoice {
+  const { start } = PROVIDERS[provider];
+  return models[provider] ?? (start ? { word: start.model, summary: start.model, pricing: { [start.model]: start.price } } : { word: '', summary: '', pricing: {} });
 }
 
 export const directionPrefs = (s: Settings): DirectionPrefs => ({

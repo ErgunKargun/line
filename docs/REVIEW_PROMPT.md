@@ -7,7 +7,7 @@ You are a senior engineer reviewing a Chrome Manifest V3 extension written in Ty
 
 REPOSITORY
 https://github.com/ErgunKargun/line (default branch: master)
-Satır: the user double-clicks a word on any web page, sees its meaning, and the word is saved to a local notebook with spaced review. Optional whole-article summaries go through OpenRouter with the user's own API key. There is no backend.
+Satır: the user double-clicks a word on any web page, sees its meaning, and the word is saved to a local notebook with spaced review. Optional lookups and whole-article summaries go to one of eight AI providers with the user's own API key. An optional account syncs the notebook through a separate server.
 
 RULES OF THIS REVIEW
 - Read only. Do not change, commit, push, or open anything. Do not call paid services, use real keys, or upload anything.
@@ -33,7 +33,7 @@ Pass 2, the whole codebase: entrypoints/, src/, scripts/, tests/, the CI workflo
 WHAT TO LOOK FOR, IN THIS ORDER
 
 1. Security and privacy
-   - Follow the API key from the settings form to the network. Can it reach a content script, log, backup, CSV, error message, cache or any host other than openrouter.ai?
+   - Follow the API keys from the settings form to the network. Can one reach a content script, log, backup, CSV, error message, cache or any host other than its own provider in src/core/online-providers.ts?
    - Can a hostile web page forge or replay messages, read notebook data, trigger paid requests, or inject markup into the card, panel or options page? Consider DOM clobbering, synthetic events, navigation races, prerendering, and tab or document id reuse.
    - Check sender verification, schema validation at every boundary, permission scope, CSP, and import of a hostile backup file.
    - Article text and sentences are untrusted input to a language model. What can prompt injection achieve here, given how responses are validated and shown?

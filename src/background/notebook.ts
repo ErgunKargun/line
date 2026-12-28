@@ -1,15 +1,15 @@
 import { hash } from '../core/hash';
 import { detectSource, learningLangOf, targetFor } from '../core/language';
-import { directionPrefs, type Settings } from '../core/settings';
+import type { ProviderId } from '../core/online-providers';
+import { directionPrefs, modelsFor, type Settings } from '../core/settings';
 import { normalize, tokenize } from '../core/text';
 import type { CardModel, Definition, Direction, Encounter, Lookup, SelectionInput, Sense, SenseStatus } from '../core/types';
 import { cleanUrl } from '../core/url';
 import { manualSenseKey, type EncounterPatch, type NotebookEntry, type SenseInput, type Store } from '../db/store';
 import type { GlossaryEntry } from '../data/glossary';
 import { findInGlossary, glossaryById, rankByContext, supportsGlossary } from '../providers/glossary';
-import {
-  estimateCost, estimateTokens, LOOKUP_SCHEMA_VERSION, lookupPayload, lookupWord, ProviderError, type LookupRequest, type Usage,
-} from '../providers/openrouter';
+import { estimateCost, estimateTokens, ProviderError, type Usage } from '../providers/chat';
+import { LOOKUP_SCHEMA_VERSION, lookupPayload, lookupWord, type LookupRequest } from '../providers/lookup';
 import { definitionsFor, dictionaryPhrase, findInDictionary, orderSenses, supportsDictionary, type DictionaryHit, type DictionarySense } from '../providers/dictionary';
 import { findInWordNet } from '../providers/wordnet';
 import { composeCard, glossaryTranslation, savedCard } from '../cards/card';
@@ -17,8 +17,8 @@ import { composeCard, glossaryTranslation, savedCard } from '../cards/card';
 export interface NotebookDeps {
   store: Store;
   settings: () => Promise<Settings>;
-  apiKey: () => Promise<string>;
-  onlineAllowed: () => Promise<boolean>;
+  apiKey: (provider: ProviderId) => Promise<string>;
+  onlineAllowed: (provider: ProviderId) => Promise<boolean>;
   /** Tells open pages that a word changed; `word` is null after deletion. */
   changed: (wordId: string) => void;
   fetchFn?: typeof fetch;
@@ -206,8 +206,8 @@ export class Notebook {
       surface: encounter.surface, sourceLang: word.sourceLang, targetLang: word.targetLang, learningLang: learning, nativeLang: settings.nativeLang,
       sentence: settings.online.sendSentence ? sentence : null,
     };
-    const model = settings.online.wordModel;
-    const cacheKey = `lookup:${LOOKUP_SCHEMA_VERSION}:openrouter:${model}:${hash(JSON.stringify(lookupPayload(request)))}`;
+    const { provider } = settings.online;
+    const cacheKey = `lookup:${LOOKUP_SCHEMA_VERSION}:${provider}:${modelsFor(settings.online).word}:${hash(JSON.stringify(lookupPayload(request)))}`;
     const cached = (await this.deps.store.cached(cacheKey)) as Lookup | undefined;
     if (cached) {
       await this.applyLookup(entry, cached, null);
@@ -243,21 +243,25 @@ export class Notebook {
 
   private async request(request: LookupRequest, settings: Settings, signal: AbortSignal): Promise<Lookup> {
     const { online } = settings;
+    const { provider } = online;
+    const model = modelsFor(online).word;
     const promptTokens = 500 + estimateTokens(JSON.stringify(lookupPayload(request)));
-    const key = await this.authorize(settings, online.wordModel, promptTokens, 250);
-    return this.metered('word', online.wordModel, settings, () =>
-      lookupWord(request, { key, model: online.wordModel, allowDataCollection: online.allowDataCollection, signal, ...(this.deps.fetchFn && { fetchFn: this.deps.fetchFn }) }));
+    const key = await this.authorize(settings, model, promptTokens, 250);
+    return this.metered('word', model, settings, () =>
+      lookupWord(request, { provider, key, model, allowDataCollection: online.allowDataCollection, signal, ...(this.deps.fetchFn && { fetchFn: this.deps.fetchFn }) }));
   }
 
-  /** Checks key, model, permission, budget and quota before anything leaves the device. */
+  /** Checks key, model, price, permission, budget and quota before anything leaves the device. */
   async authorize(settings: Settings, model: string, promptTokens: number, completionTokens: number): Promise<string> {
     const { online } = settings;
-    const key = await this.deps.apiKey();
+    const key = await this.deps.apiKey(online.provider);
     if (!online.enabled || !key) throw new ProviderError('no_key');
-    if (!model) throw new ProviderError('no_model');
-    if (!(await this.deps.onlineAllowed())) throw new ProviderError('no_permission');
+    const price = modelsFor(online).pricing[model];
+    // Only OpenRouter reports what a request cost. Elsewhere the budget could not work without a price.
+    if (!model || (!price && online.provider !== 'openrouter')) throw new ProviderError('no_model');
+    if (!(await this.deps.onlineAllowed(online.provider))) throw new ProviderError('no_permission');
     const usage = await this.deps.store.usage();
-    const estimate = estimateCost(online.pricing[model], promptTokens, completionTokens) ?? 0;
+    const estimate = estimateCost(price, promptTokens, completionTokens) ?? 0;
     if (usage.monthUsd >= online.monthlyBudgetUsd || usage.monthUsd + estimate > online.monthlyBudgetUsd) throw new ProviderError('budget');
     if (usage.todayRequests >= online.dailyRequests) throw new ProviderError('quota');
     return key;
@@ -268,7 +272,7 @@ export class Notebook {
     const record = async (usage: Usage | null) => {
       const promptTokens = usage?.promptTokens ?? 0;
       const completionTokens = usage?.completionTokens ?? 0;
-      const costUsd = usage?.costUsd ?? (usage ? estimateCost(settings.online.pricing[model], promptTokens, completionTokens) : null);
+      const costUsd = usage?.costUsd ?? (usage ? estimateCost(modelsFor(settings.online).pricing[model], promptTokens, completionTokens) : null);
       await this.deps.store.addUsage({ kind, model, promptTokens, completionTokens, costUsd });
     };
     try {
