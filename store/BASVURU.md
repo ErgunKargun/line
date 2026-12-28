@@ -29,13 +29,13 @@ Paneldeki alanlara sırayla kopyala. Panel: https://chrome.google.com/webstore/d
 > • Birden çok anlamı olan kelimelerde diğer anlamları da gösterir
 > • Yan panelde bu yazıdan kaydettiğin kelimeler ve bütün defterin
 > • "Hatırlıyor musun?": kelimeler kendi cümlesinde sorulur, tekrar tarihi buna göre belirlenir
-> • Yazının tamamının iki dilde özeti (isteğe bağlı, kendi OpenRouter anahtarınla)
+> • Yazının tamamının iki dilde özeti (isteğe bağlı, kendi yapay zekâ anahtarınla)
 > • Chrome'un yerel modeliyle bilgisayarında özet (isteğe bağlı; uygun bilgisayar ister, Türkçe yazıları desteklemez)
 > • JSON yedeği ve CSV dışa aktarma
 >
 > Hesap gerekmez; defterin senin cihazında durur. İstersen Google ile giriş yapıp cihazların arasında eşitlersin (ücretli üyelik). Satır sadece simgesine bastığın sekmede veya izin verdiğin sitelerde çalışır.
 >
-> OpenRouter özellikleri kapalı gelir. Açarsan kendi anahtarını girersin ve kullanım ücretini OpenRouter'a sen ödersin.
+> Yapay zekâ özellikleri kapalı gelir. Açarsan sağlayıcını seçer, kendi anahtarını girer ve kullanım ücretini ona sen ödersin: OpenRouter, OpenAI, Anthropic, Gemini, Groq, xAI, DeepSeek veya Mistral.
 >
 > Sözlük verisi: Wiktionary katkıcıları (CC BY-SA 4.0) ve WordNet 3.1, © Princeton University.
 
@@ -50,13 +50,13 @@ Paneldeki alanlara sırayla kopyala. Panel: https://chrome.google.com/webstore/d
 > • Shows the other meanings when a word has several
 > • Side panel with the words from this article and your whole notebook
 > • Reviews words in their original sentence and sets the next date from your answer
-> • Summary of the whole article in two languages (optional, with your own OpenRouter key)
+> • Summary of the whole article in two languages (optional, with your own AI provider key)
 > • Summary on your own computer with Chrome's local model (optional; needs a suitable computer, no Turkish articles)
 > • JSON backup and CSV export
 >
 > No account needed; your notebook stays on your device. You can sign in with Google to sync it between devices (paid plan). Satır runs only in the tab where you click its icon, or on sites you allow.
 >
-> OpenRouter features are off by default. If you turn them on, you enter your own key and pay OpenRouter for usage.
+> AI features are off by default. If you turn them on, you choose a provider, enter your own key and pay the provider for usage: OpenRouter, OpenAI, Anthropic, Gemini, Groq, xAI, DeepSeek or Mistral.
 >
 > Dictionary data: Wiktionary contributors (CC BY-SA 4.0) and WordNet 3.1, © Princeton University.
 
@@ -84,20 +84,20 @@ Paneldeki alanlara sırayla kopyala. Panel: https://chrome.google.com/webstore/d
 |---|---|
 | activeTab | Reads the page only after the user clicks the Satır icon, so a double-clicked word and its sentence can be explained and highlighted there. |
 | scripting | Injects the bundled reading script into the tab the user activated, and registers it for sites the user explicitly allowed. |
-| storage | Keeps the user's settings on the device and the optional API key for the browser session. |
+| storage | Keeps the user's settings on the device and the optional API keys for the browser session. |
 | sidePanel | Shows the word list, notebook, review and summary next to the page. |
 | contextMenus | Adds a menu item for saving the selected text. |
 | identity (optional) | Requested only when the user presses "Sign in with Google". Opens the sign-in window for the optional sync account. |
-| Host permissions (optional) | No site access is granted at install. A site is requested only when the user chooses "Always on for this site". openrouter.ai is requested only when the user turns on the optional online features. The sync server is requested only when the user signs in. |
+| Host permissions (optional) | No site access is granted at install. A site is requested only when the user chooses "Always on for this site". The address of one AI provider (openrouter.ai, api.openai.com, api.anthropic.com, generativelanguage.googleapis.com, api.groq.com, api.x.ai, api.deepseek.com or api.mistral.ai) is requested only when the user chooses that provider and turns it on. The sync server is requested only when the user signs in. |
 
 **Remote code:** No, I am not using remote code. (Eklenti yalnızca veri yanıtı alır; dışarıdan kod çalıştırmaz.)
 
 **Data usage.** Şunları işaretle:
 
-- **Website content:** seçilen metin ve cümle saklanır; kullanıcı açarsa OpenRouter'a gider
+- **Website content:** seçilen metin ve cümle saklanır; kullanıcı açarsa seçtiği yapay zekâ sağlayıcısına gider
 - **Web history:** kelimenin kaydedildiği sayfanın adresi ve başlığı cihazda saklanır; kullanıcı ayrıca seçerse eşitlenir
 - **Personally identifiable information:** giriş yapan kullanıcının e-posta adresi
-- **Authentication information:** kullanıcının kendi OpenRouter anahtarı ve hesap oturumu
+- **Authentication information:** kullanıcının kendi yapay zekâ sağlayıcısı anahtarları ve hesap oturumu
 
 Alttaki üç beyanı (veri satmama, amaç dışı kullanmama, kredi için kullanmama) işaretle; üçü de doğru.
 
@@ -109,7 +109,7 @@ Alttaki üç beyanı (veri satmama, amaç dışı kullanmama, kredi için kullan
 
 ## İnceleme notu (Test instructions)
 
-> No account is needed. Open any English article, click the Satır toolbar icon, then double-click a word. A card with its Turkish meaning appears and the word is listed in the side panel. OpenRouter features are optional, off by default and need the tester's own key. Sign-in and sync are optional and off by default.
+> No account is needed. Open any English article, click the Satır toolbar icon, then double-click a word. A card with its Turkish meaning appears and the word is listed in the side panel. AI features are optional, off by default and need the tester's own key from one of the listed providers. Sign-in and sync are optional and off by default.
 
 ## Yeni sürüm yayınlamak
 

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { Block } from './core/article';
+import { PROVIDER_IDS } from './core/online-providers';
 import type { ReaderSettings } from './core/settings';
 import type { CardModel, Quote } from './core/types';
 
@@ -52,7 +53,7 @@ export const panelRequest = z.discriminatedUnion('type', [
   z.object({ type: z.literal('import'), json: z.string() }),
   z.object({ type: z.literal('purge-sentences') }),
   z.object({ type: z.literal('clear-cache') }),
-  z.object({ type: z.literal('load-models') }),
+  z.object({ type: z.literal('load-models'), provider: z.enum(PROVIDER_IDS) }),
   z.object({ type: z.literal('summarize'), tabId: z.number().int(), scope: z.enum(['article', 'selection']), contentHash: z.string().max(64) }),
   z.object({ type: z.literal('cancel-summary') }),
   z.object({ type: z.enum(['account', 'sign-in', 'sync-now', 'sign-out', 'delete-account']) }),

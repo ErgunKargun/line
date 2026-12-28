@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { getGrant, revokeStale, syncSites, verifySender } from '../../src/background/access';
+import { SERVER } from '../../src/core/server';
 import { parseSettings } from '../../src/core/settings';
 
 /** Minimal stand-in for the Chrome APIs used here; removing a site permission cannot be automated in the browser. */
@@ -10,7 +11,8 @@ const sendMessage = vi.fn(async () => true);
 const sender = (tabId: number, url: string) => ({ id: 'self', tab: { id: tabId }, documentId: `d${tabId}`, frameId: 0, url }) as unknown as chrome.runtime.MessageSender;
 
 beforeEach(() => {
-  origins = ['https://blog.test/*'];
+  // Provider and server permissions let Satır send requests; they never make those addresses reading sites.
+  origins = ['https://blog.test/*', 'https://api.openai.com/*', 'https://openrouter.ai/*', `${SERVER}/*`];
   session = {};
   registered = [];
   sendMessage.mockClear();

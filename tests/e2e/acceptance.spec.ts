@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { add, chatReply, doubleClick, dragSelect, expect, focusIn, lookupReply, pointOf, SITE, stats, test } from './fixtures';
+import { add, chatReply, claudeLookupReply, doubleClick, dragSelect, expect, focusIn, lookupReply, pointOf, SITE, stats, test } from './fixtures';
 
 test('ten double-clicks: one row, ten selections, one request; hover does not count', async ({ satir, openrouter }) => {
   openrouter.handler = (body) => ({ ...lookupReply(body), delay: 150 });
@@ -118,7 +118,7 @@ test('second learning language and card layout', async ({ satir, openrouter }) =
   const options = await satir.options();
   const indonesian = options.locator('label.choice', { hasText: 'Endonezce' });
   await expect(indonesian.getByRole('checkbox')).toBeDisabled();
-  await expect(indonesian).toContainText('OpenRouter kapalı');
+  await expect(indonesian).toContainText('yapay zekâ kapalı');
 
   openrouter.handler = (body) => lookupReply(body);
   await satir.useOpenRouter();
@@ -141,12 +141,62 @@ test('second learning language and card layout', async ({ satir, openrouter }) =
   expect(words.map((w) => `${w.sourceLang}>${w.targetLang}`).sort()).toEqual(['en>tr', 'id>tr']);
 });
 
+test('another provider: turned on by hand, its own key, its own address, a price before any request', async ({ satir, openrouter }) => {
+  openrouter.handler = (body) => (body ? claudeLookupReply(body) : { json: { data: [{ id: 'claude-test', display_name: 'Test' }] } });
+  await satir.useOpenRouter();
+  const options = (await satir.options('ai')).locator('section#ai');
+  const provider = options.getByLabel('Sağlayıcı', { exact: true });
+  await expect(options.getByRole('checkbox', { name: 'OpenRouter kullan' })).toBeChecked();
+  // Nobody allowed Gemini's address, so choosing it turns the feature off.
+  await provider.selectOption('gemini');
+  await expect(options.getByRole('checkbox', { name: 'Google Gemini kullan' })).not.toBeChecked();
+  await provider.selectOption('anthropic');
+  await options.getByRole('checkbox', { name: 'Anthropic (Claude) kullan' }).click();
+  await expect(options.getByRole('checkbox', { name: 'Anthropic (Claude) kullan' })).toBeChecked();
+  await options.getByLabel('API anahtarı').fill('sk-ant-test');
+  await options.getByRole('button', { name: 'Anahtarı kaydet' }).click();
+  await options.getByRole('button', { name: 'Model listesini getir' }).click();
+  await expect(options.getByText('1 model listelendi.')).toBeVisible();
+  await options.getByLabel('Kelime modeli').fill('claude-test');
+  await options.getByLabel('Kelime modeli').blur();
+  await expect(options.getByRole('alert')).toContainText('Fiyatı yazana kadar');
+
+  const page = await satir.open('/');
+  await doubleClick(page, '#general', 'thorough');
+  await expect.poll(() => satir.cardText(page)).toContain('fiyatı yazılmamış');
+  expect(openrouter.requests).toHaveLength(1);
+  await options.getByLabel('claude-test: Girdi').fill('0.1');
+  await options.getByLabel('claude-test: Çıktı').fill('0.5');
+  await options.getByLabel('claude-test: Çıktı').blur();
+  await expect(options.getByRole('alert')).toHaveCount(0);
+  await satir.clickCard(page, 'Yeniden dene');
+  await expect.poll(() => satir.cardText(page)).toContain('TEST KARŞILIĞI');
+  expect(openrouter.requests.map((r) => [r.host, r.path, r.auth])).toEqual([
+    ['api.anthropic.com', '/v1/models?limit=1000', 'sk-ant-test'], ['api.anthropic.com', '/v1/messages', 'sk-ant-test'],
+  ]);
+});
+
+test('a model list that arrives late does not bring the previous provider back', async ({ satir, openrouter }) => {
+  const listed = { id: 'test/word', supported_parameters: ['structured_outputs'], pricing: { prompt: '0.0000001', completion: '0.0000002' } };
+  openrouter.handler = () => ({ json: { data: [listed] }, delay: 700 });
+  await satir.useOpenRouter();
+  const options = (await satir.options('ai')).locator('section#ai');
+  await options.getByRole('button', { name: 'Model listesini getir' }).click();
+  await expect.poll(() => openrouter.requests.length).toBe(1);
+  await options.getByLabel('Sağlayıcı', { exact: true }).selectOption('gemini');
+  const online = async () => ((await (await satir.worker()).evaluate(() => chrome.storage.local.get('settings'))) as any).settings.online;
+  // The prices still reach the provider they belong to.
+  await expect.poll(async () => (await online()).models.openrouter.pricing).toEqual({ 'test/word': { prompt: 1e-7, completion: 2e-7 } });
+  expect(await online()).toMatchObject({ provider: 'gemini', enabled: false });
+  await expect(options.getByRole('checkbox', { name: 'Google Gemini kullan' })).not.toBeChecked();
+});
+
 test('tabs, route changes and late answers stay with their own document', async ({ satir, openrouter }) => {
   openrouter.handler = (body) => ({ ...lookupReply(body), delay: 1500 });
   await satir.useOpenRouter();
   const spa = await satir.open('/spa.html');
   await doubleClick(spa, '#lead', 'spreads');
-  await expect.poll(() => satir.cardText(spa)).toContain('OpenRouter’a soruluyor');
+  await expect.poll(() => satir.cardText(spa)).toContain('Yapay zekâya soruluyor');
   await spa.locator('#go-b').click();
   await expect.poll(async () => (await satir.card(spa))).toBeNull();
   // Clicks are ignored until the new route has its own document key.

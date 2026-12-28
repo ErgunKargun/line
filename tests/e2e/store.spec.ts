@@ -82,7 +82,7 @@ test('summary', async ({ satir, openrouter }) => {
       ],
     });
   };
-  await satir.useOpenRouter({ summaryModel: 'ornek/model' });
+  await satir.useOpenRouter({ summary: 'ornek/model' });
   const page = await open(satir, '/general.html', 'light');
   const panel = await satir.panel(page, PANEL);
   await panel.getByRole('tab', { name: 'Özet' }).click();

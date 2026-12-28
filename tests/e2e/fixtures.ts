@@ -5,6 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test as base, chromium, expect, type BrowserContext, type Page, type Worker } from '@playwright/test';
+import { PROVIDER_IDS, PROVIDERS } from '../../src/core/online-providers';
 import { SERVER } from '../../src/core/server';
 
 export const SITE = 'http://127.0.0.1:4173';
@@ -38,9 +39,9 @@ export class FakeAccountServer {
   }
 }
 
-/** Local stand-in for openrouter.ai. Replies are test data, never recorded from the real service. */
+/** Local stand-in for openrouter.ai and the other AI providers. Replies are test data, never recorded from a real service. */
 export class FakeOpenRouter {
-  readonly requests: Array<{ path: string; auth: string | undefined; body: any }> = [];
+  readonly requests: Array<{ host: string; path: string; auth: string | undefined; body: any }> = [];
   handler: Handler = () => ({ status: 500 });
   readonly account = new FakeAccountServer();
   constructor(readonly server: Server) {}
@@ -61,6 +62,11 @@ export const lookupReply = (body: any, patch: Record<string, unknown> = {}) => {
     contextNote: asked.sentence ? 'Test bağlam notu.' : null, alternatives: [], ambiguous: false, ...patch,
   });
 };
+
+/** The same test answer in Anthropic's Messages format. */
+export const claudeLookupReply = (body: any) => ({
+  json: { content: [{ type: 'text', text: lookupReply({ messages: [null, body.messages[0]] }).json.choices[0]!.message.content }], stop_reason: 'end_turn', usage: { input_tokens: 100, output_tokens: 50 } },
+});
 
 /** Local fake answer: cites the first paragraphs that were sent. Test data, not a model answer. */
 export const summaryReply = (body: any, cite?: string[]) => {
@@ -234,9 +240,9 @@ export class Satir {
     await new Promise((r) => setTimeout(r, 150));
   }
 
-  async useOpenRouter(patch: Record<string, unknown> = {}): Promise<void> {
-    await (await this.worker()).evaluate(() => chrome.storage.session.set({ openrouterKey: 'sk-or-test' }));
-    await this.setSettings({ online: { enabled: true, sendSentence: true, wordModel: 'test/word', summaryModel: 'test/summary', ...patch } });
+  async useOpenRouter(models: Record<string, unknown> = {}): Promise<void> {
+    await (await this.worker()).evaluate(() => chrome.storage.session.set({ 'apiKey:openrouter': 'sk-or-test' }));
+    await this.setSettings({ online: { enabled: true, sendSentence: true, models: { openrouter: { word: 'test/word', summary: 'test/summary', ...models } } } });
   }
 
   /** Ends the worker the way Chrome does, without reloading the extension. Needs an extension page. */
@@ -323,7 +329,7 @@ interface Options {
 }
 
 export const test = base.extend<Options & { openrouter: FakeOpenRouter; satir: Satir }>({
-  hostPermissions: [[`${SITE.replace(/:\d+$/, '')}/*`, 'https://openrouter.ai/*', `${SERVER}/*`], { option: true }],
+  hostPermissions: [[`${SITE.replace(/:\d+$/, '')}/*`, 'https://openrouter.ai/*', 'https://api.anthropic.com/*', `${SERVER}/*`], { option: true }],
   openrouter: async ({}, use) => {
     const dir = mkdtempSync(join(tmpdir(), 'satir-cert-'));
     execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=openrouter.ai', '-keyout', join(dir, 'k.pem'), '-out', join(dir, 'c.pem')], { stdio: 'ignore' });
@@ -340,7 +346,7 @@ export const test = base.extend<Options & { openrouter: FakeOpenRouter; satir: S
           const { status, json, location } = fake.account.answer(req.method!, new URL(req.url!, SERVER), req.headers.authorization, body);
           return void res.writeHead(status, { 'content-type': 'application/json', ...(location && { location }) }).end(json === undefined ? undefined : JSON.stringify(json));
         }
-        fake.requests.push({ path: req.url!, auth: req.headers.authorization, body });
+        fake.requests.push({ host: req.headers.host!, path: req.url!, auth: req.headers.authorization ?? (req.headers['x-api-key'] as string | undefined), body });
         const reply = fake.handler(body, fake.requests.length);
         setTimeout(() => {
           if (reply.drop) return req.socket.destroy();
@@ -370,7 +376,7 @@ export const test = base.extend<Options & { openrouter: FakeOpenRouter; satir: S
       channel: 'chromium', viewport: { width: 1000, height: 720 }, locale: 'tr-TR',
       args: [
         `--disable-extensions-except=${extension}`, `--load-extension=${extension}`, '--no-proxy-server', '--enable-unsafe-extension-debugging', '--ignore-certificate-errors',
-        `--host-resolver-rules=MAP openrouter.ai 127.0.0.1:${port}, MAP ${SERVER_HOST} 127.0.0.1:${port}, MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost`,
+        `--host-resolver-rules=${[...PROVIDER_IDS.map((id) => new URL(PROVIDERS[id].origin).host), SERVER_HOST].map((host) => `MAP ${host} 127.0.0.1:${port}`).join(', ')}, MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost`,
       ],
     });
     const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));

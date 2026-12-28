@@ -29,7 +29,7 @@ const good = async (_: unknown, init?: RequestInit) => {
 
 beforeEach(async () => {
   store = await Store.open(`s${++n}`);
-  settings = parseSettings({ online: { enabled: true, summaryModel: 'test/summary', wordModel: 'test/word' } });
+  settings = parseSettings({ online: { enabled: true, models: { openrouter: { summary: 'test/summary', word: 'test/word' } } } });
   fetchFn = vi.fn<typeof fetch>(good);
   progress.mockReset();
   const notebook = new Notebook({ store, settings: async () => settings, apiKey: async () => 'sk-test', onlineAllowed: async () => true, changed: () => undefined, fetchFn: fetchFn as unknown as typeof fetch });
@@ -78,9 +78,19 @@ describe('summarizer', () => {
     expect(await summarizer.summarize(blocks, settings)).toMatchObject({ fromCache: true });
     expect(fetchFn).toHaveBeenCalledTimes(1);
     expect(Object.keys(userOf(fetchFn.mock.calls[0]![1])).sort()).toEqual(['blocks', 'learningLang', 'nativeLang']);
-    settings = { ...settings, online: { ...settings.online, summaryModel: 'test/other' } };
+    settings = parseSettings({ online: { enabled: true, models: { openrouter: { summary: 'test/other' } } } });
     await summarizer.summarize(blocks, settings);
     expect(fetchFn).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not mix up two providers that offer the same model', async () => {
+    const blocks = article(4, 300);
+    const models = { summary: 'same/model', word: 'same/model', pricing: { 'same/model': { prompt: 1e-7, completion: 1e-7 } } };
+    for (const provider of ['openrouter', 'groq'] as const) {
+      settings = parseSettings({ online: { enabled: true, provider, models: { [provider]: models } } });
+      expect(await summarizer.summarize(blocks, settings)).toMatchObject({ fromCache: false });
+    }
+    expect(fetchFn.mock.calls.map(([url]) => new URL(url as string).host)).toEqual(['openrouter.ai', 'api.groq.com']);
   });
 
   it('does not keep the article text', async () => {
