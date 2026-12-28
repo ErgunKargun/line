@@ -78,6 +78,8 @@ export interface SyncBase {
   difficult: boolean;
   /** Encounter id → meaning and how it was found. */
   choices: Record<string, string>;
+  /** Meaning → when the user last corrected it. */
+  meanings: Record<string, number>;
 }
 
 const choiceOf = (e: Pick<Encounter, 'senseId' | 'senseStatus'>, senses: ReadonlyArray<Pick<Sense, 'id' | 'senseKey'>>): string =>
@@ -85,6 +87,7 @@ const choiceOf = (e: Pick<Encounter, 'senseId' | 'senseStatus'>, senses: Readonl
 
 export const syncBase = ({ word: { note, difficult }, encounters, senses }: Pick<SyncValue, 'word' | 'encounters' | 'senses'>): SyncBase => ({
   note, difficult, choices: Object.fromEntries(encounters.map((e) => [e.id, choiceOf(e, senses)])),
+  meanings: Object.fromEntries(senses.map((s) => [s.senseKey, s.updatedAt])),
 });
 
 export interface SyncPlan {
@@ -100,6 +103,11 @@ export interface SyncPlan {
 
 /** Splits a two-sided change into the parts only one side made. What both sides changed is left to the ordinary merge. */
 export function planJoin(base: SyncBase, local: WordRecords, incoming: WordRecords): SyncPlan {
+  // A corrected meaning leaves its record 'chosen'. Other records of that meaning were not edited and may go.
+  const corrected = (e: Encounter, senses: readonly Sense[]): boolean => {
+    const meaning = e.senseStatus === 'chosen' ? senses.find((s) => s.id === e.senseId) : undefined;
+    return meaning !== undefined && meaning.updatedAt !== base.meanings[meaning.senseKey];
+  };
   const plan: SyncPlan = { word: {}, choices: [], gone: [], dropped: [] };
   if (local.word.note === base.note) plan.word.note = incoming.word.note;
   else if (incoming.word.note === base.note) plan.word.note = local.word.note;
@@ -112,8 +120,8 @@ export function planJoin(base: SyncBase, local: WordRecords, incoming: WordRecor
     const there = theirs.get(id);
     const untouchedHere = here && choiceOf(here, local.senses) === agreed;
     const untouchedThere = there && choiceOf(there, incoming.senses) === agreed;
-    if (!there && untouchedHere) plan.gone.push(id);
-    if (!here && untouchedThere) plan.dropped.push(id);
+    if (!there && untouchedHere && !corrected(here, local.senses)) plan.gone.push(id);
+    if (!here && untouchedThere && !corrected(there, incoming.senses)) plan.dropped.push(id);
     if (there && untouchedHere && !untouchedThere) plan.choices.push({ encounter: there, senseKey: incoming.senses.find((s) => s.id === there.senseId)?.senseKey ?? '' });
   }
   return plan;

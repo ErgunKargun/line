@@ -58,6 +58,8 @@ async function device(patch: Partial<Settings> = {}) {
   let account: Account | null = { token: 'x'.repeat(43), id: 'user-1', email: '', paidUntil: null, triedAt: null, syncedAt: null, skipped: 0, error: null };
   const self = {
     store, settings: parseSettings(patch), received: vi.fn(),
+    /** Runs whenever the stored account was just read or written, before the caller goes on. */
+    atAccount: null as (() => Promise<void>) | null,
     get account() { return account; },
     syncer: null as unknown as Syncer,
     sync: () => self.syncer.sync(),
@@ -71,7 +73,7 @@ async function device(patch: Partial<Settings> = {}) {
     },
     async entry(word: string) { return (await store.all()).find((e) => e.word.normalized === word) ?? null; },
   };
-  self.syncer = new Syncer({ store, settings: async () => self.settings, load: async () => account, save: async (a) => { account = a; }, allowed: async () => true, received: self.received, changed: () => undefined });
+  self.syncer = new Syncer({ store, settings: async () => self.settings, load: async () => { const seen = account; await self.atAccount?.(); return seen; }, save: async (a) => { account = a; await self.atAccount?.(); }, allowed: async () => true, received: self.received, changed: () => undefined });
   return self;
 }
 const meaning = (word: string, translation = `${word}-tr`): SenseInput => ({
@@ -208,6 +210,64 @@ describe('sync between devices', () => {
     }
   });
 
+  it('keeps a record whose meaning was corrected here while another device deleted it', async () => {
+    const [a, b] = [await device(), await device()];
+    await a.add('harvest');
+    await a.add('harvest', 'A second harvest came.');
+    const id = (await a.entry('harvest'))!.encounters[0]!.id;
+    await a.store.editMeaning(id, { translation: 'ürün' });
+    await a.sync();
+    await b.sync();
+    await a.store.undoCapture(id);
+    await a.sync();
+    await b.store.editMeaning(id, { translation: 'hasat' });
+    await b.sync();
+    await a.sync();
+    for (const d of [a, b]) {
+      const { encounters, senses } = (await d.entry('harvest'))!;
+      const kept = encounters.find((e) => e.id === id);
+      expect(senses.find((s) => s.id === kept?.senseId)?.translation).toBe('hasat');
+    }
+  });
+
+  it('deletes a record although its meaning was corrected through another record', async () => {
+    const [a, b] = [await device(), await device()];
+    await a.add('harvest');
+    await a.add('harvest', 'A second harvest came.');
+    const [first, second] = (await a.entry('harvest'))!.encounters.map((e) => e.id);
+    await a.sync();
+    await b.sync();
+    await a.store.undoCapture(first!);
+    await a.sync();
+    await b.store.editMeaning(second!, { translation: 'hasat' });
+    await b.sync();
+    await a.sync();
+    for (const d of [a, b]) {
+      const { encounters, senses } = (await d.entry('harvest'))!;
+      expect(encounters.map((e) => e.id)).toEqual([second]);
+      expect(senses.map((s) => s.translation)).toEqual(['hasat']);
+    }
+  });
+
+  it('keeps a correction made here and a choice made there for two records of one meaning', async () => {
+    const [a, b] = [await device(), await device()];
+    await a.add('harvest');
+    await a.add('harvest', 'A second harvest came.');
+    const [first, second] = (await a.entry('harvest'))!.encounters.map((e) => e.id);
+    await a.sync();
+    await b.sync();
+    await a.store.chooseSense(first!, { sense: meaning('harvest', 'ürün') });
+    await a.sync();
+    await b.store.editMeaning(second!, { translation: 'hasat' });
+    await b.sync();
+    await a.sync();
+    for (const d of [a, b]) {
+      const { encounters, senses } = (await d.entry('harvest'))!;
+      const translation = (id: string) => senses.find((s) => s.id === encounters.find((e) => e.id === id)!.senseId)?.translation;
+      expect([translation(first!), translation(second!)]).toEqual(['ürün', 'hasat']);
+    }
+  });
+
   it('keeps a definition the other device found meanwhile', async () => {
     const [a, b] = [await device(), await device()];
     const id = await a.add('harvest');
@@ -311,6 +371,57 @@ describe('sentences and addresses', () => {
     const count = server.pushes.length;
     for (const d of [b, a, b, a]) await d.sync();
     expect(server.pushes).toHaveLength(count);
+  });
+});
+
+describe('a choice made while a sync is running', () => {
+  it('stops sentences on their way in', async () => {
+    const [a, b] = [await device({ syncContext: true }), await device()];
+    await a.add('harvest');
+    await a.sync();
+    server.fail = (method, path) => {
+      if (method === 'GET' && path === '/sync') b.settings = parseSettings({ storeSentences: false });
+      return null;
+    };
+    await b.sync();
+    expect((await b.entry('harvest'))!.encounters[0]).toMatchObject({ sentence: null, quote: null });
+  });
+
+  it('stops sentences and addresses on their way out, and withdraws what has left', async () => {
+    const a = await device({ syncContext: true });
+    for (let i = 0; i < 120; i++) await a.add(`w${i}`);
+    server.fail = (method, path) => {
+      if (method === 'GET' && path === '/sync') a.settings = parseSettings({});
+      return null;
+    };
+    await a.sync();
+    expect(server.pushes.map((r) => r.body).join('')).not.toContain('blog.test');
+
+    a.settings = parseSettings({ syncContext: true });
+    const before = server.pushes.length;
+    server.fail = () => null;
+    server.beforePush = () => { a.settings = parseSettings({}); };
+    await a.sync();
+    expect(server.pushes.slice(before).map((r) => r.body.includes('blog.test'))).toEqual([true, false]);
+    expect(JSON.stringify([...server.items.values()])).not.toContain('blog.test');
+  });
+
+  it.each(['while words are sent', 'as the run ends'])('does not bring the account back after signing out %s', async (moment) => {
+    const a = await device();
+    await a.add('harvest');
+    let leaving: Promise<void> | null = null;
+    const leave = () => { leaving ??= a.syncer.signOut(); };
+    if (moment === 'while words are sent') server.beforePush = leave;
+    else a.atAccount = async () => {
+      if (!server.pushes.length) return;
+      a.atAccount = null;
+      leave();
+      await new Promise((r) => setTimeout(r, 10));
+    };
+    await a.sync();
+    expect(leaving).not.toBeNull();
+    await leaving;
+    expect(a.account).toBeNull();
   });
 });
 

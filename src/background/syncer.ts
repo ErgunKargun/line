@@ -28,6 +28,8 @@ export interface SyncDeps {
 export class Syncer {
   private running: Promise<void> | null = null;
   private again = false;
+  /** Grows when the account changes hands, so a run that began before cannot write its account back. */
+  private session = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private readonly deps: SyncDeps) {}
@@ -49,7 +51,7 @@ export class Syncer {
     const token = await signIn();
     const profile = await getProfile(token);
     const previous = await this.deps.load();
-    // Hands the run in progress a changed account, so it cannot write over the new one.
+    this.session++;
     await this.deps.save(null);
     await this.idle();
     // After an expired session the history tells which deletions still have to be sent.
@@ -77,6 +79,7 @@ export class Syncer {
 
   private async forget(): Promise<void> {
     clearTimeout(this.timer);
+    this.session++;
     await this.deps.save(null);
     await this.idle();
     await this.deps.store.resetSync();
@@ -107,6 +110,7 @@ export class Syncer {
   }
 
   private async run(): Promise<void> {
+    const { session } = this;
     const account = await this.deps.load();
     if (!account) return;
     let error: AccountErrorCode | null = null;
@@ -120,8 +124,8 @@ export class Syncer {
       if (!(reason instanceof AccountError)) console.error('sync failed', reason instanceof Error ? reason.name : '');
       error = reason instanceof AccountError ? reason.code : 'server_down';
     }
-    // Signed out, or in as someone else, while the run was going.
-    if ((await this.deps.load())?.token !== account.token) return;
+    // No waiting between this check and the save, or a sign-out could slip in between.
+    if (this.session !== session) return;
     const now = Date.now();
     await this.deps.save({ ...account, ...profile, triedAt: now, syncedAt: error ? account.syncedAt : now, skipped, error });
     this.deps.changed();
@@ -131,29 +135,37 @@ export class Syncer {
   private async exchange(token: string): Promise<number> {
     const { store } = this.deps;
     for (let round = 0; round < ROUNDS; round++) {
-      const { syncContext: withPages, storeSentences } = await this.deps.settings();
-      await this.receive(token, { withPages, storeSentences });
-      const all = await store.syncChanges(withPages);
-      const { batches, skipped } = pack(all);
-      let conflicts = 0;
+      await this.receive(token);
+      const { syncContext: withPages } = await this.deps.settings();
+      const { batches, skipped } = pack(await store.syncChanges(withPages));
+      let settled = true;
       for (const { items, body } of batches) {
+        // The user may withdraw sentences and addresses while earlier batches travel.
+        if ((await this.deps.settings()).syncContext !== withPages) {
+          settled = false;
+          break;
+        }
         const reply = await push(token, body);
         const revs = new Map(reply.saved.map((s) => [s.key, s.rev]));
         await store.markSynced(items.flatMap((item) => { const rev = revs.get(item.key); return rev === undefined ? [] : { ...item, rev }; }));
-        conflicts += reply.conflicts.length;
+        if (reply.conflicts.length) settled = false;
       }
-      if (!conflicts) return skipped;
+      if (settled) return skipped;
     }
     throw new AccountError('server_down');
   }
 
-  private async receive(token: string, prefs: { withPages: boolean; storeSentences: boolean }): Promise<void> {
+  private async receive(token: string): Promise<void> {
     const { store } = this.deps;
     let changed = false;
     try {
       for (let more = true; more; ) {
         const reply = await pull(token, await store.syncCursor());
-        for (const item of reply.items) changed = (await store.applyRemote(item, prefs)) || changed;
+        for (const item of reply.items) {
+          // Read again for every word: sentences deleted while words arrive must not come back.
+          const { syncContext: withPages, storeSentences } = await this.deps.settings();
+          changed = (await store.applyRemote(item, { withPages, storeSentences })) || changed;
+        }
         await store.setSyncCursor(reply.cursor);
         more = reply.more;
       }
