@@ -74,27 +74,27 @@ export function SummaryView(props: ViewProps & { update: (patch: Partial<Setting
     );
   }
   if (state.step === 'confirm') {
-    const heading = <h2>{t(state.scope === 'article' ? 'summary_prepare' : 'summary_prepare_selection')}</h2>;
     const local = settings.localSummary && <LocalSummary blocks={state.blocks} declaredLang={state.lang} settings={settings} t={t} />;
-    if (local && !source) {
-      return (
-        <section className="summary">
-          {heading}
-          <p>{t('local_scope', { blocks: state.blocks.length, words: wordCount(state.blocks) })}</p>
-          {local}
-          <button type="button" className="secondary" onClick={() => setState(IDLE)}>{t('back')}</button>
-        </section>
-      );
-    }
+    const localOnly = local && !source;
     const plan = planSummary(state.blocks, outputLangs(settings, state.lang).length);
     const cost = estimateCost(pricing[model], plan.promptTokens, plan.completionTokens);
     const tokens = (plan.promptTokens + plan.completionTokens).toLocaleString(settings.uiLang);
     return (
       <section className="summary">
-        {heading}
-        {local && <>{local}<h2>{t('summary_online')}</h2></>}
-        <p>{t(state.scope === 'article' ? 'summary_scope' : 'summary_scope_selection', { blocks: state.blocks.length, words: wordCount(state.blocks) })}</p>
-        <SummaryLanguage settings={settings} t={t} update={update} />
+        <h2>{t(state.scope === 'article' ? 'summary_prepare' : 'summary_prepare_selection')}</h2>
+        {local && (
+          <>
+            {localOnly && <p>{t('local_scope', { blocks: state.blocks.length, words: wordCount(state.blocks) })}</p>}
+            {local}
+            <h2>{t('summary_online')}</h2>
+          </>
+        )}
+        {!localOnly && (
+          <>
+            <p>{t(state.scope === 'article' ? 'summary_scope' : 'summary_scope_selection', { blocks: state.blocks.length, words: wordCount(state.blocks) })}</p>
+            <SummaryLanguage settings={settings} t={t} update={update} />
+          </>
+        )}
         <label className="stack">
           {t('summary_writer')}
           <select value={source ?? ''} onChange={(e) => { setState({ ...state, message: null }); void update({ summarySource: e.target.value as SummarySource }); }}>
@@ -103,19 +103,23 @@ export function SummaryView(props: ViewProps & { update: (patch: Partial<Setting
             <option value="member">{t('summary_writer_member')}</option>
           </select>
         </label>
-        {source === 'member' && <Membership account={account} t={t} onProblem={(message) => setState({ ...state, message })} />}
-        {source === 'key' && (keyReady ? (
-          <p>{t('summary_scope_model', { provider: providerName, model })}<br />
-            {cost === null ? t('summary_estimate_unknown', { tokens }) : t('summary_estimate', { tokens, usd: cost.toFixed(4) })}</p>
-        ) : <p>{t('summary_needs_key')} <SettingsLink section="ai" t={t} /></p>)}
-        <p className="hint">{source === 'member' && <>{t('member_where')} </>}{t('summary_not_sent')}</p>
-        <details><summary>{t('summary_show_text')}<Icon name="down" /></summary><pre>{state.blocks.map((b) => b.text).join('\n\n')}</pre></details>
-        {plan.tooLong && <p className="warn" role="alert">{t('summary_too_long', { chars: MAX_CHARS.toLocaleString(settings.uiLang) })}</p>}
-        {state.message && <p className="warn" role="alert">{state.message}</p>}
-        <div className="actions">
-          <button type="button" className="primary" disabled={!source || !ready || plan.tooLong} onClick={() => source && void run(source, state.scope, state.blocks, state.lang)}>{t('summary_send')}</button>
-          <button type="button" onClick={() => setState(IDLE)}>{t('cancel')}</button>
-        </div>
+        {localOnly ? <button type="button" className="secondary" onClick={() => setState(IDLE)}>{t('back')}</button> : (
+          <>
+            {source === 'member' && <Membership account={account} t={t} onProblem={(message) => setState({ ...state, message })} />}
+            {source === 'key' && (keyReady ? (
+              <p>{t('summary_scope_model', { provider: providerName, model })}<br />
+                {cost === null ? t('summary_estimate_unknown', { tokens }) : t('summary_estimate', { tokens, usd: cost.toFixed(4) })}</p>
+            ) : <p>{t('summary_needs_key')} <SettingsLink section="ai" t={t} /></p>)}
+            <p className="hint">{source === 'member' && <>{t('member_where')} </>}{t('summary_not_sent')}</p>
+            <details><summary>{t('summary_show_text')}<Icon name="down" /></summary><pre>{state.blocks.map((b) => b.text).join('\n\n')}</pre></details>
+            {plan.tooLong && <p className="warn" role="alert">{t('summary_too_long', { chars: MAX_CHARS.toLocaleString(settings.uiLang) })}</p>}
+            {state.message && <p className="warn" role="alert">{state.message}</p>}
+            <div className="actions">
+              <button type="button" className="primary" disabled={!source || !ready || plan.tooLong} onClick={() => source && void run(source, state.scope, state.blocks, state.lang)}>{t('summary_send')}</button>
+              <button type="button" onClick={() => setState(IDLE)}>{t('cancel')}</button>
+            </div>
+          </>
+        )}
       </section>
     );
   }

@@ -216,7 +216,14 @@ test('local summary: off by default, then runs on this computer without any requ
   await expect(summary.locator('li')).toHaveText(['<b>Local</b> point', 'true']);
   expect(openrouter.requests).toHaveLength(0);
 
-  await panel.getByRole('button', { name: 'Geri' }).click();
+  // The way to an online summary stays open next to it, and choosing one sends nothing.
+  await panel.getByLabel('Özeti hazırlayan').selectOption('member');
+  await expect(summary).toContainText('Google ile giriş yap');
+  await expect(summary.locator('li')).toHaveText(['<b>Local</b> point', 'true']);
+  await expect(panel.getByRole('button', { name: 'Gönder ve özetle' })).toBeDisabled();
+  expect(openrouter.requests).toHaveLength(0);
+
+  await panel.getByRole('button', { name: 'Vazgeç' }).click();
   await page.evaluate(() => {
     document.querySelector('article')!.innerHTML = `<h1>Fırtına</h1>${'<p>Bu yazı Türkçe yazılmış uzun bir paragraftır ve çiftçilerin fırtınadan sonra ne yaptığını anlatır.</p>'.repeat(12)}`;
   });
