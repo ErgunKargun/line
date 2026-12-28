@@ -106,6 +106,8 @@ Ayarlar → *Hesap ve eşitleme* → **Google ile giriş yap**. Kelimeler, anlam
 - Göndermek üyelik ister; almak istemez.
 - Defter sunucuda şifrelidir ama anahtar da oradadır; uçtan uca şifreleme değildir.
 
+Sunucu, girişi yalnızca tanıdığı eklenti kimliklerinden kabul eder. GitHub'dan indirilen paketin kimliği açıldığı klasöre göre değiştiği için giriş orada şimdilik yalnızca geliştiricinin kurulumunda çalışır; mağaza sürümünde herkes için açılacak.
+
 Sunucu ayrı ve kapalı bir depodadır (`line-server`). Adresi `src/core/server.ts` içindedir.
 
 ## İzinler

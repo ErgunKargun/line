@@ -2,7 +2,7 @@
 
 Yeni oturum buradan başlar. Son güncelleme: 28 Aralık 2026.
 
-**İlk eksik adım:** `line-server` yayında ve adresi `src/core/server.ts` içinde, ama Google ile giriş henüz kurulmadı. Kurulup gerçek hesapla iki cihazda denenmeden 0.4.0 birleştirilmemeli. Sonraki: mağaza başvurusu (`store/BASVURU.md`). Ondan önce README'deki "Elle doğrulanacaklar" listesi gerçek Chrome'da denenmeli. Kodda bilinen eksik P0 veya P1 maddesi yok.
+**İlk eksik adım:** eşitlemeyi yayındaki sunucuyla iki cihazda denemek (not yazma, düzenleme, silme, kaldırıp yeniden kurma). Gerçek Google hesabıyla giriş, üyelik ve ilk eşitleme çalıştı. Sıradaki iş arayüz tasarımını yenilemek. Sonraki: mağaza başvurusu (`store/BASVURU.md`). Ondan önce README'deki "Elle doğrulanacaklar" listesi gerçek Chrome'da denenmeli. Kodda bilinen eksik P0 veya P1 maddesi yok.
 
 ## Durum
 
@@ -16,7 +16,7 @@ Yeni oturum buradan başlar. Son güncelleme: 28 Aralık 2026.
 | Kod kuralları (ESLint), katman sınırları, CI, bağımsız inceleme prompt'u | Tamam; inceleme henüz yapılmadı |
 | `master`'a her birleştirmede otomatik sürüm (GitHub Releases) | Çalışıyor |
 | Lisans: kod AGPL-3.0, sözlük CC BY-SA 4.0 | Tamam |
-| 0.4.0: Google ile giriş ve cihazlar arası eşitleme | Yazıldı; sunucu adresi bekleniyor |
+| 0.4.0: Google ile giriş ve cihazlar arası eşitleme | Yazıldı; gerçek hesapla giriş çalıştı, iki cihaz denemesi bekliyor |
 | Sunucuda özet | Sunucu tarafı hazır, eklentiye bağlanmadı |
 | Mağaza metinleri, görseller, gizlilik politikası | Hazır, gönderilmedi |
 
@@ -59,7 +59,7 @@ Hepsi Linux'ta, Chromium 159 ve Node 22 ile çalıştı.
 - Dil paketi indirme, gerçek Chrome çevirisi ve dil algılama modeli
 - Chrome'un yerel özet modeli: indirme, desteklenen diller ve özet kalitesi (testler sahte API kullanır)
 - Gerçek OpenRouter çağrısı, çeviri ve özet kalitesi, gerçek ücret
-- Gerçek Google girişi ve yayındaki sunucu
+- Yayındaki sunucuyla iki cihaz arasında eşitleme
 - Windows ve macOS
 
 ## Kararlar
@@ -72,6 +72,7 @@ Hepsi Linux'ta, Chromium 159 ve Node 22 ile çalıştı.
 - İnceleme döngüsü (`review-gate.yml`): Codex inceler, `agent-workflow` birleştirir. Tanımadığı yanıtta birleştirmez, bekler.
 - Eşitleme, her kelimenin son eşitlenen halinin özetini, notunu ve anlam seçimlerini tutar; farkı ve hangi yanın neyi değiştirdiğini bundan bulur; yazma yollarının hiçbiri eşitlemeyi bilmek zorunda değildir.
 - Cümle ve adreslerin eşitlenmesi ayrı ve kapalı bir seçenektir; her cihazda ayrı seçilir.
+- Sunucu girişi yalnızca `line-server` ayarındaki `EXTENSION_IDS` listesinde olan eklentilerden kabul eder. Paketlenmemiş eklentinin kimliği klasör yolundan üretilir; mağaza kimliği belli olunca listeye eklenmeli.
 - `identity` izni kurulumda değil, giriş düğmesine basınca istenir.
 - Yarım kalan ücretli istek kendiliğinden tekrarlanmaz; kart "belirsiz" der, kullanıcı yeniden ister.
 
