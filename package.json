@@ -22,7 +22,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@langle/en-tr": "2026.1224.2",
-    "@playwright/test": "1.63.0",
+    "@playwright/test": "1.66.1",
     "@types/chrome": "^0.3.10",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
