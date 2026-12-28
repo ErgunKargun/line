@@ -409,13 +409,23 @@ function LocalSummary({ settings, t, update }: SectionProps) {
   );
 }
 
+type SetOnline = (change: Partial<Settings['online']> | ((now: Settings['online']) => Partial<Settings['online']>)) => Promise<void>;
+
 function Online({ settings, t, update }: SectionProps) {
   const { online } = settings;
   const { provider } = online;
   const { name } = PROVIDERS[provider];
   const [message, setMessage] = useState<string | null>(null);
   const [usage, setUsage] = useState<UsageSummary | null>(null);
-  const set = (patch: Partial<Settings['online']>) => update({ online: { ...online, ...patch } });
+  const latest = useRef(online);
+  useLayoutEffect(() => {
+    latest.current = online;
+  });
+  // Changes start from the newest settings: a permission prompt or a slow list may answer after the user has moved on.
+  const set: SetOnline = (change) => {
+    latest.current = { ...latest.current, ...(typeof change === 'function' ? change(latest.current) : change) };
+    return update({ online: latest.current });
+  };
   const refresh = useCallback(async () => setUsage(await (await openShared()).usage()), []);
   useEffect(() => void refresh(), [refresh]);
   usePanelEvents((e) => e.event === 'words' && void refresh());
@@ -424,12 +434,12 @@ function Online({ settings, t, update }: SectionProps) {
     // Another provider is another recipient: unless its address was allowed before, it has to be turned on by hand.
     const allowed = await chrome.permissions.contains({ origins: [providerPermission(next)] });
     setMessage(null);
-    await set({ provider: next, enabled: online.enabled && allowed });
+    await set((now) => ({ provider: next, enabled: now.enabled && allowed }));
   };
   const enable = async (on: boolean) => {
     if (on && !(await chrome.permissions.request({ origins: [providerPermission(provider)] }).catch(() => false))) return setMessage(t('err_no_permission'));
     setMessage(null);
-    await set({ enabled: on });
+    await set((now) => (now.provider === provider ? { enabled: on } : {}));
   };
   return (
     <>
@@ -470,7 +480,7 @@ function ClearCache({ t }: Pick<SectionProps, 't'>) {
 const LOAD_ERRORS = ['offline', 'rate_limited', 'no_key', 'unauthorized', 'credits'] as const;
 
 /** Key, models and prices of the chosen provider. */
-function ProviderAccess({ online, t, set }: Pick<SectionProps, 't'> & { online: Settings['online']; set: (patch: Partial<Settings['online']>) => Promise<void> }) {
+function ProviderAccess({ online, t, set }: Pick<SectionProps, 't'> & { online: Settings['online']; set: SetOnline }) {
   const { provider } = online;
   const { keysUrl, pricingUrl, start } = PROVIDERS[provider];
   const listHasPrices = start === null;
@@ -482,11 +492,13 @@ function ProviderAccess({ online, t, set }: Pick<SectionProps, 't'> & { online: 
   const refresh = useCallback(async () => setHasKey(Boolean(await loadApiKey(provider))), [provider]);
   useEffect(() => void refresh(), [refresh]);
 
-  const save = (patch: Partial<ModelChoice>) => {
-    const next = { ...choice, ...patch };
+  /** Touches only the models of this provider, whichever is chosen by now. */
+  const save = (change: (now: ModelChoice) => Partial<ModelChoice>) => set(({ models: all }) => {
+    const now = modelsFor({ provider, models: all });
+    const next = { ...now, ...change(now) };
     const pricing = Object.fromEntries(Object.entries(next.pricing).filter(([id]) => id === next.word || id === next.summary));
-    return set({ models: { ...online.models, [provider]: { ...next, pricing } } });
-  };
+    return { models: { ...all, [provider]: { ...next, pricing } } };
+  });
   const storeKey = async (value: string) => {
     await saveApiKey(provider, value);
     setKey('');
@@ -494,19 +506,22 @@ function ProviderAccess({ online, t, set }: Pick<SectionProps, 't'> & { online: 
   };
   const loadModels = async () => {
     try {
-      const list = await send<ModelInfo[]>({ type: 'load-models' });
+      const list = await send<ModelInfo[]>({ type: 'load-models', provider });
       setModels(list);
       setMessage(t('models_loaded', { n: list.length }));
-      const priced = list.flatMap((m) => (m.price && (m.id === choice.word || m.id === choice.summary) ? [[m.id, m.price] as const] : []));
-      if (priced.length) await save({ pricing: { ...choice.pricing, ...Object.fromEntries(priced) } });
+      const prices = Object.fromEntries(list.flatMap((m) => (m.price ? [[m.id, m.price] as const] : [])));
+      if (listHasPrices) await save((now) => ({ pricing: { ...now.pricing, ...prices } }));
     } catch (error) {
       const code = LOAD_ERRORS.find((c) => error instanceof Error && c === error.message);
       setMessage(t(code ? `err_${code}` : 'err_provider_down'));
     }
   };
   const pick = (field: 'word' | 'summary', id: string) => {
-    const price = models.find((m) => m.id === id)?.price ?? choice.pricing[id] ?? (start?.model === id ? start.price : null);
-    void save({ [field]: id, pricing: { ...choice.pricing, ...(price && { [id]: price }) } });
+    const listed = models.find((m) => m.id === id)?.price;
+    void save((now) => {
+      const price = listed ?? now.pricing[id] ?? (start?.model === id ? start.price : null);
+      return { [field]: id, pricing: { ...now.pricing, ...(price && { [id]: price }) } };
+    });
   };
   const priceText = (id: string) => {
     const p = choice.pricing[id];
@@ -533,7 +548,7 @@ function ProviderAccess({ online, t, set }: Pick<SectionProps, 't'> & { online: 
         )}</Field>
       ))}
       {!listHasPrices && [...new Set([choice.word, choice.summary])].filter(Boolean).map((model) => (
-        <PriceField key={model} model={model} price={choice.pricing[model]} pricingUrl={pricingUrl} t={t} onSave={(price) => void save({ pricing: { ...choice.pricing, [model]: price } })} />
+        <PriceField key={model} model={model} price={choice.pricing[model]} pricingUrl={pricingUrl} t={t} onSave={(price) => void save((now) => ({ pricing: { ...now.pricing, [model]: price } }))} />
       ))}
     </>
   );

@@ -32,7 +32,7 @@ export class Summarizer {
   /** Runs only after an explicit click. Text lives in memory for the call; only summaries are cached. */
   async summarize(blocks: readonly Block[], settings: Settings): Promise<SummaryReply> {
     const { nativeLang, activeLearning: learningLang } = settings;
-    const model = modelsFor(settings.online).summary;
+    const model = `${settings.online.provider}:${modelsFor(settings.online).summary}`;
     const plan = planSummary(blocks);
     const finalKey = summaryCacheKey(plan.hash, `${nativeLang}-${learningLang}`, model, 'final');
     const cached = (await this.deps.store.cached(finalKey)) as Summary | undefined;
@@ -61,7 +61,7 @@ export class Summarizer {
       this.deps.progress(0, plan.requests);
       for (const [i, section] of sections.entries()) {
         const limits = single ? pointLimits(blocks) : { min: 0, max: 4 };
-        const key = summaryCacheKey(sectionHash(section, limits), `${nativeLang}-${learningLang}`, model, 'section');
+        const key = summaryCacheKey(sectionHash(section, limits), `${nativeLang}-${learningLang}`, `${settings.online.provider}:${model}`, 'section');
         const known = (await this.deps.store.cached(key)) as RawSummary | undefined;
         try {
           const part = known ?? (await this.call(sectionPrompt(limits), { nativeLang, learningLang, blocks: section }, new Set(section.map((b) => b.id)), limits, settings, abort.signal));

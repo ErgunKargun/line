@@ -83,6 +83,16 @@ describe('summarizer', () => {
     expect(fetchFn).toHaveBeenCalledTimes(2);
   });
 
+  it('does not mix up two providers that offer the same model', async () => {
+    const blocks = article(4, 300);
+    const models = { summary: 'same/model', word: 'same/model', pricing: { 'same/model': { prompt: 1e-7, completion: 1e-7 } } };
+    for (const provider of ['openrouter', 'groq'] as const) {
+      settings = parseSettings({ online: { enabled: true, provider, models: { [provider]: models } } });
+      expect(await summarizer.summarize(blocks, settings)).toMatchObject({ fromCache: false });
+    }
+    expect(fetchFn.mock.calls.map(([url]) => new URL(url as string).host)).toEqual(['openrouter.ai', 'api.groq.com']);
+  });
+
   it('does not keep the article text', async () => {
     await summarizer.summarize(article(4, 300), settings);
     expect(JSON.stringify(await store.exportAll())).not.toContain('explains queues');
