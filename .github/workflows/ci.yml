@@ -28,11 +28,53 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm test
+      - run: npm test -- --reporter=default --reporter=junit --outputFile.junit=reports/vitest.xml
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       # Timings on shared runners say nothing; performance.spec.ts runs locally with `npm run check`.
-      - run: npx playwright test acceptance first-flow learning permissions --trace off
+      - run: npx playwright test acceptance first-flow learning permissions --reporter=list,junit --trace off
+        env:
+          PLAYWRIGHT_JUNIT_OUTPUT_FILE: reports/playwright.xml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: junit
+          path: reports
+
+  security:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ErgunKargun/agent-workflow/actions/security@592b35cb7296530259a85f1f4a0f2e2a8e204d77
+
+  # GitHub counts a skipped check as passed, so this one runs whatever happened before.
+  acceptance:
+    needs: [check, security]
+    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: junit*
+          path: reports
+      - uses: ErgunKargun/agent-workflow/actions/acceptance@592b35cb7296530259a85f1f4a0f2e2a8e204d77
+        with:
+          needs: ${{ toJSON(needs) }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: verification
+          path: verification.json
 
   package:
     needs: check

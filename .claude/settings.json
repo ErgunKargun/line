@@ -1,0 +1,7 @@
+{
+  "effortLevel": "xhigh",
+  "switchModelsOnFlag": false,
+  "env": {
+    "CLAUDE_CODE_DISABLE_MODEL_ACCESS_FALLBACK": "1"
+  }
+}
