@@ -26,6 +26,8 @@ export interface SyncDeps {
   changed: () => void;
 }
 
+const isLockedOut = (error: AccountErrorCode | null): boolean => error === 'signed_out' || error === 'no_permission';
+
 export class Syncer {
   private running: Promise<void> | null = null;
   private again = false;
@@ -51,15 +53,17 @@ export class Syncer {
       news = await getProfile(await this.token());
     } catch (reason) {
       // Being offline says nothing about the account.
-      if (!(reason instanceof AccountError) || (reason.code !== 'signed_out' && reason.code !== 'no_permission')) return;
+      if (!(reason instanceof AccountError) || !isLockedOut(reason.code)) return;
       news = { error: reason.code };
     }
     const account = await this.deps.load();
     if (!account || this.session !== session) return;
-    await this.deps.save({ ...account, ...news });
+    // An answer proves that the way is open again. What went wrong with the words themselves is for the next sync to tell.
+    const reopened = !news.error && isLockedOut(account.error);
+    await this.deps.save({ ...account, ...(reopened && { error: null }), ...news });
     this.deps.changed();
-    // A membership that has just begun lets the waiting changes go.
-    if (account.error === 'plan_required' && news.plan) void this.sync();
+    // A membership that has just begun also lets the waiting changes go.
+    if (reopened || (account.error === 'plan_required' && news.plan)) void this.sync();
   }
 
   /** After an edit: waits a moment so a burst of changes travels together. */

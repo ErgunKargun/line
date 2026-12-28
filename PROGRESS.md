@@ -30,7 +30,7 @@ Hepsi Linux'ta, Chromium 159 ve Node 22 ile çalıştı.
 | Paket | Sonuç |
 |---|---|
 | Kod kuralları (`npm run lint`) ve tip denetimi | Temiz |
-| Birim (`npm test`) | 266 / 266 |
+| Birim (`npm test`) | 268 / 268 |
 | Tarayıcı: ilk akış, kabul senaryoları | 27 / 27 |
 | Tarayıcı: genel metin, tekrar ve özet | 14 / 14 |
 | Tarayıcı: izin ve gerçek yan panel | 2 / 2 |

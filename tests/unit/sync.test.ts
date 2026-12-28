@@ -556,6 +556,30 @@ describe('the membership', () => {
     expect(a.account?.error).toBe('signed_out');
   });
 
+  it('works again once the permission is given back', async () => {
+    const a = await device();
+    server.membership = summary;
+    await a.add('harvest');
+    a.allowed = false;
+    await a.syncer.check();
+    expect(a.account?.error).toBe('no_permission');
+    a.allowed = true;
+    await a.syncer.check();
+    expect(a.account).toMatchObject({ ...summary, error: null });
+    await vi.waitFor(() => expect([...server.items.keys()]).toEqual(['en|tr|harvest']));
+  });
+
+  it('keeps what went wrong with the words when only the account was asked for', async () => {
+    const a = await device();
+    server.membership = summary;
+    await a.add('harvest');
+    server.fail = (method) => (method === 'POST' ? Response.json({ error: 'notebook_full' }, { status: 413 }) : null);
+    await a.sync();
+    expect(a.account?.error).toBe('notebook_full');
+    await a.syncer.check();
+    expect(a.account?.error).toBe('notebook_full');
+  });
+
   it('does not bring the account back after signing out while it is asked for', async () => {
     const a = await device();
     let leaving: Promise<void> | null = null;
