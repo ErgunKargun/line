@@ -13,6 +13,8 @@ export const SITE = 'http://127.0.0.1:4173';
 const SERVER_HOST = new URL(SERVER).host;
 const BUILD = new URL('../../.output/chrome-mv3', import.meta.url).pathname;
 
+export const PAGE_CODE = 'c'.repeat(43);
+
 type Handler = (body: any, n: number) => { status?: number; headers?: Record<string, string>; json?: unknown; stream?: string[]; pause?: number; delay?: number; drop?: boolean };
 
 /** Local stand-in for the sync server: signs in at once and keeps one notebook in memory. */
@@ -20,12 +22,17 @@ export class FakeAccountServer {
   readonly requests: Array<{ method: string; path: string; auth: string | undefined; body: any }> = [];
   readonly items = new Map<string, { rev: number; value: any }>();
   rev = 0;
+  /** What /me says about the plan; a new account has none. */
+  membership: { plan: 'sync' | 'summary' | null; summariesLeft: { today: number; month: number } | null } = { plan: null, summariesLeft: null };
+  summary: Handler = () => ({ status: 402, json: { error: 'plan_required' } });
   answer(method: string, url: URL, auth: string | undefined, body: any): { status: number; json?: unknown; location?: string } {
     this.requests.push({ method, path: url.pathname, auth, body });
     switch (`${method} ${url.pathname}`) {
       case 'GET /auth/google': return { status: 302, location: `https://${url.searchParams.get('extension')}.chromiumapp.org/?code=test-code` };
       case 'POST /auth/session': return { status: 200, json: { token: 'test-session-token-0123456789' } };
-      case 'GET /me': return { status: 200, json: { id: 'user-1', email: 'reader@example.com', paidUntil: 4_000_000_000_000 } };
+      case 'GET /me': return { status: 200, json: { id: 'user-1', email: 'reader@example.com', paidUntil: this.membership.plan && 4_000_000_000_000, ...this.membership } };
+      case 'POST /buy/code': return { status: 200, json: { code: PAGE_CODE } };
+      case 'GET /tr': return { status: 200, json: {} };
       case 'GET /sync': {
         const after = Number(url.searchParams.get('after'));
         return { status: 200, json: { items: [...this.items].filter(([, i]) => i.rev > after).map(([key, i]) => ({ key, ...i })), cursor: String(this.rev), more: false } };
@@ -346,12 +353,15 @@ export const test = base.extend<Options & { openrouter: FakeOpenRouter; satir: S
         const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
         if (req.method === 'OPTIONS') return void res.writeHead(204, cors).end();
         const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : null;
-        if (req.headers.host === SERVER_HOST) {
-          const { status, json, location } = fake.account.answer(req.method!, new URL(req.url!, SERVER), req.headers.authorization, body);
+        const { account } = fake;
+        const memberSummary = req.headers.host === SERVER_HOST && req.url === '/summary';
+        if (req.headers.host === SERVER_HOST && !memberSummary) {
+          const { status, json, location } = account.answer(req.method!, new URL(req.url!, SERVER), req.headers.authorization, body);
           return void res.writeHead(status, { 'content-type': 'application/json', ...(location && { location }) }).end(json === undefined ? undefined : JSON.stringify(json));
         }
-        fake.requests.push({ host: req.headers.host!, path: req.url!, auth: req.headers.authorization ?? (req.headers['x-api-key'] as string | undefined), body });
-        const reply = fake.handler(body, fake.requests.length);
+        if (memberSummary) account.requests.push({ method: req.method!, path: req.url!, auth: req.headers.authorization, body });
+        else fake.requests.push({ host: req.headers.host!, path: req.url!, auth: req.headers.authorization ?? (req.headers['x-api-key'] as string | undefined), body });
+        const reply = memberSummary ? account.summary(body, account.requests.length) : fake.handler(body, fake.requests.length);
         setTimeout(async () => {
           if (reply.stream) {
             res.writeHead(200, { 'content-type': 'text/event-stream', ...cors });

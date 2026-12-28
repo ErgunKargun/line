@@ -482,6 +482,15 @@ test('notebook edits, note, backup and CSV from the real pages', async ({ satir 
   await options.locator('input[type=file]').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(json) });
   await expect(options.getByText('1 kelime eklendi, 0 kelime birleştirildi.')).toBeVisible();
   expect((await satir.words())[0]).toMatchObject({ note: 'Toplantıda geçti', difficult: true });
+  // A file may bring settings, but not decide which service articles go to.
+  await satir.setSettings({ online: { enabled: false } });
+  const loose = JSON.parse(json);
+  Object.assign(loose.settings, { theme: 'dark', summarySource: 'member' });
+  await options.getByLabel('Yedekteki ayarları da uygula').check();
+  await options.locator('input[type=file]').setInputFiles({ name: 'c.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(loose)) });
+  const stored = async () => ((await (await satir.worker()).evaluate(() => chrome.storage.local.get('settings'))) as any).settings;
+  await expect.poll(async () => (await stored()).theme).toBe('dark');
+  expect(await stored()).toMatchObject({ summarySource: null, online: { enabled: false } });
   // Page scripts cannot reach either storage area.
   const tabId = await satir.tabId(page);
   const leaked = await (await satir.worker()).evaluate(async (id) => (await chrome.scripting.executeScript({

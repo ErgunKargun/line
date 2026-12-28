@@ -1,7 +1,7 @@
 import { contentHash, type Block } from './article';
 import { primaryLang } from './language';
 import { languageName } from './languages';
-import type { Settings } from './settings';
+import { modelsFor, type Settings } from './settings';
 
 const SUMMARY_VERSION = 3;
 /** One request carries the whole text. This is about 20,000 words; every suggested model can take it. */
@@ -94,7 +94,12 @@ export function summaryPrompt(langs: readonly OutputLang[], limits: { min: numbe
   ].filter(Boolean).join('\n');
 }
 
-export const summaryCacheKey = (blocksHash: string, langs: readonly OutputLang[], provider: string, model: string): string =>
+export type SummarySource = NonNullable<Settings['summarySource']>;
+/** The server picks the model for members, so only its own name is known here. */
+export const writerOf = (source: SummarySource, online: Settings['online']): { provider: string; model: string } =>
+  source === 'member' ? { provider: 'satir', model: 'Satır' } : { provider: online.provider, model: modelsFor(online).summary };
+
+export const summaryCacheKey = (blocksHash: string, langs: readonly OutputLang[], { provider, model }: ReturnType<typeof writerOf>): string =>
   `summary:v${SUMMARY_VERSION}:${langs.map((l) => l.name).join('+')}:${provider}:${model}:${blocksHash}`;
 
 // ---- answer --------------------------------------------------------------------

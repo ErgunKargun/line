@@ -192,7 +192,7 @@ function checkReady({ key, model }: Request): void {
   if (isOffline()) throw new ProviderError('offline');
 }
 /** Names what stopped a request that had already left. */
-function failure(error: unknown, req: Request, timedOut: boolean): ProviderError {
+function failure(error: unknown, req: Pick<Request, 'signal'>, timedOut: boolean): ProviderError {
   if (error instanceof ProviderError) return error;
   if (req.signal?.aborted) return new ProviderError('cancelled', true);
   if (timedOut) return new ProviderError('timeout', true);
@@ -286,6 +286,16 @@ async function* events(response: Response, heard: () => void): AsyncGenerator<un
 /** Hands over the text as it arrives. Fails when the answer ends early, although the pieces so far were handed over. */
 export async function chatStream(req: StreamRequest, onText: (text: string) => void, fetchFn: typeof fetch = fetch): Promise<{ data: null; usage: Usage | null }> {
   checkReady(req);
+  return { data: null, usage: await readStream({ ...req, prompt: req.system + req.user }, (signal) => send(req, null, signal, fetchFn), onText) };
+}
+
+interface Stream extends Pick<Request, 'timeoutMs' | 'signal'> {
+  /** Whose format the pieces have. */
+  provider: ProviderId;
+  /** What was asked, to estimate the cost of an answer that broke off. */
+  prompt: string;
+}
+export async function readStream(req: Stream, open: (signal: AbortSignal) => Promise<Response>, onText: (text: string) => void): Promise<Usage | null> {
   const silence = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const heard = () => {
@@ -298,10 +308,10 @@ export async function chatStream(req: StreamRequest, onText: (text: string) => v
   /** The provider's own count comes last. A broken answer never gets there, but it was paid for up to that point. */
   const usage = (): Usage | null =>
     seen.usage?.completionTokens || !text ? seen.usage
-      : { promptTokens: seen.usage?.promptTokens || estimateTokens(req.system + req.user), completionTokens: estimateTokens(text), costUsd: null };
+      : { promptTokens: seen.usage?.promptTokens || estimateTokens(req.prompt), completionTokens: estimateTokens(text), costUsd: null };
   heard();
   try {
-    for await (const raw of events(await send(req, null, signal, fetchFn), heard)) {
+    for await (const raw of events(await open(signal), heard)) {
       const piece = readPiece(req.provider, raw);
       if (piece.usage) seen.usage = { promptTokens: 0, completionTokens: 0, costUsd: null, ...seen.usage, ...piece.usage };
       if (piece.end) seen.end = piece.end;
@@ -315,7 +325,7 @@ export async function chatStream(req: StreamRequest, onText: (text: string) => v
     clearTimeout(timer);
   }
   if (seen.end !== 'complete') throw new ProviderError(seen.end ? 'invalid_schema' : 'provider_down', true, usage());
-  return { data: null, usage: usage() };
+  return usage();
 }
 
 // ---- models ------------------------------------------------------------------

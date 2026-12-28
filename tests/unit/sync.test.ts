@@ -1,6 +1,6 @@
 import { openDB } from 'idb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Account } from '../../src/background/settings-store';
+import { loadAccount, type Account } from '../../src/background/settings-store';
 import { Syncer } from '../../src/background/syncer';
 import { buildQuestion } from '../../src/cards/quiz';
 import { parseBackup } from '../../src/core/backup';
@@ -14,6 +14,7 @@ class FakeServer {
   requests: Array<{ method: string; path: string; body: string }> = [];
   fail: (method: string, path: string) => Response | 'network' | null = () => null;
   userId = 'user-1';
+  membership: Record<string, unknown> = {};
   beforePush: (() => void) | null = null;
   fetch = async (url: string, init: RequestInit): Promise<Response> => {
     const { pathname, searchParams } = new URL(url);
@@ -23,7 +24,7 @@ class FakeServer {
     if (failure === 'network') throw new TypeError('network');
     if (failure) return failure;
     if (pathname === '/auth/session') return Response.json({ token: `token-${this.requests.length}`.padEnd(43, 'x') });
-    if (pathname === '/me') return Response.json({ id: this.userId, email: 'reader@example.com', paidUntil: 1 });
+    if (pathname === '/me') return Response.json({ id: this.userId, email: 'reader@example.com', paidUntil: 1, ...this.membership });
     if (method === 'GET') {
       const after = Number(searchParams.get('after'));
       const next = [...this.items].filter(([, i]) => i.rev > after).sort((a, b) => a[1].rev - b[1].rev);
@@ -55,9 +56,9 @@ const now = () => ++clock;
 async function device(patch: Partial<Settings> = {}) {
   const store = await Store.open(`sync${++n}`, now);
   open.push(store);
-  let account: Account | null = { token: 'x'.repeat(43), id: 'user-1', email: '', paidUntil: null, triedAt: null, syncedAt: null, skipped: 0, error: null };
+  let account: Account | null = { token: 'x'.repeat(43), id: 'user-1', email: '', paidUntil: null, plan: null, summariesLeft: null, triedAt: null, syncedAt: null, skipped: 0, error: null };
   const self = {
-    store, settings: parseSettings(patch), received: vi.fn(),
+    store, settings: parseSettings(patch), received: vi.fn(), allowed: true,
     /** Runs whenever the stored account was just read or written, before the caller goes on. */
     atAccount: null as (() => Promise<void>) | null,
     get account() { return account; },
@@ -73,7 +74,7 @@ async function device(patch: Partial<Settings> = {}) {
     },
     async entry(word: string) { return (await store.all()).find((e) => e.word.normalized === word) ?? null; },
   };
-  self.syncer = new Syncer({ store, settings: async () => self.settings, load: async () => { const seen = account; await self.atAccount?.(); return seen; }, save: async (a) => { account = a; await self.atAccount?.(); }, allowed: async () => true, received: self.received, changed: () => undefined });
+  self.syncer = new Syncer({ store, settings: async () => self.settings, load: async () => { const seen = account; await self.atAccount?.(); return seen; }, save: async (a) => { account = a; await self.atAccount?.(); }, allowed: async () => self.allowed, received: self.received, changed: () => undefined });
   return self;
 }
 const meaning = (word: string, translation = `${word}-tr`): SenseInput => ({
@@ -513,4 +514,107 @@ it('upgrades a notebook made before sync without losing words', async () => {
   open.push(store);
   expect((await store.all()).map((e) => e.word.id)).toEqual(['w']);
   expect(await store.syncChanges(false)).toHaveLength(1);
+});
+
+describe('the membership', () => {
+  const summary = { plan: 'summary', summariesLeft: { today: 19, month: 180 } };
+
+  it('is learned with a sync and by asking, without sending words', async () => {
+    const a = await device();
+    await a.sync();
+    expect(a.account).toMatchObject({ plan: null, summariesLeft: null, error: null });
+    server.membership = summary;
+    server.requests = [];
+    await a.add('harvest');
+    await a.syncer.check();
+    expect(a.account).toMatchObject(summary);
+    expect(server.requests.map((r) => r.path)).toEqual(['/me']);
+  });
+
+  it('lets waiting changes go once it begins', async () => {
+    const a = await device();
+    await a.add('harvest');
+    server.fail = (method) => (method === 'POST' ? Response.json({ error: 'plan_required' }, { status: 402 }) : null);
+    await a.sync();
+    expect(a.account?.error).toBe('plan_required');
+    server.fail = () => null;
+    server.membership = { plan: 'sync' };
+    await a.syncer.check();
+    await vi.waitFor(() => expect(a.account).toMatchObject({ plan: 'sync', error: null }));
+    expect([...server.items.keys()]).toEqual(['en|tr|harvest']);
+  });
+
+  it('stays as it was while the server cannot be reached, and shows an ended session', async () => {
+    const a = await device();
+    server.membership = summary;
+    await a.syncer.check();
+    server.fail = () => 'network';
+    await a.syncer.check();
+    expect(a.account).toMatchObject({ ...summary, error: null });
+    server.fail = () => Response.json({ error: 'signed_out' }, { status: 401 });
+    await a.syncer.check();
+    expect(a.account?.error).toBe('signed_out');
+  });
+
+  it('works again once the permission is given back', async () => {
+    const a = await device();
+    server.membership = summary;
+    await a.add('harvest');
+    a.allowed = false;
+    await a.syncer.check();
+    expect(a.account?.error).toBe('no_permission');
+    a.allowed = true;
+    await a.syncer.check();
+    expect(a.account).toMatchObject({ ...summary, error: null });
+    await vi.waitFor(() => expect([...server.items.keys()]).toEqual(['en|tr|harvest']));
+  });
+
+  it('keeps what went wrong with the words when only the account was asked for', async () => {
+    const a = await device();
+    server.membership = summary;
+    await a.add('harvest');
+    server.fail = (method) => (method === 'POST' ? Response.json({ error: 'notebook_full' }, { status: 413 }) : null);
+    await a.sync();
+    expect(a.account?.error).toBe('notebook_full');
+    await a.syncer.check();
+    expect(a.account?.error).toBe('notebook_full');
+  });
+
+  it('does not bring the account back after signing out while it is asked for', async () => {
+    const a = await device();
+    let leaving: Promise<void> | null = null;
+    server.fail = (_, path) => {
+      if (path === '/me') leaving ??= a.syncer.signOut();
+      return null;
+    };
+    await a.syncer.check();
+    await leaving;
+    expect(a.account).toBeNull();
+  });
+
+  it('hands out the session only while signed in and allowed to reach the server', async () => {
+    const a = await device();
+    expect(await a.syncer.token()).toBe(a.account!.token);
+    a.allowed = false;
+    await expect(a.syncer.token()).rejects.toMatchObject({ code: 'no_permission' });
+    await a.syncer.check();
+    expect(a.account?.error).toBe('no_permission');
+    expect(server.requests).toHaveLength(0);
+    a.allowed = true;
+    await a.syncer.signOut();
+    await expect(a.syncer.token()).rejects.toMatchObject({ code: 'signed_out' });
+  });
+
+  it('keeps someone signed in whose account was stored before memberships', async () => {
+    const old = { token: 'x'.repeat(43), id: 'user-1', email: 'reader@example.com', paidUntil: null, triedAt: null, syncedAt: null, skipped: 0, error: null };
+    vi.stubGlobal('chrome', { storage: { local: { get: async () => ({ account: old }) } } });
+    expect(await loadAccount()).toEqual({ ...old, plan: null, summariesLeft: null });
+  });
+
+  it('keeps the account when the payment service could not stop the membership', async () => {
+    const a = await device();
+    server.fail = (method, path) => (method === 'DELETE' && path === '/me' ? Response.json({ error: 'payment_down' }, { status: 502 }) : null);
+    await expect(a.syncer.deleteAccount()).rejects.toMatchObject({ code: 'payment_down' });
+    expect(a.account).not.toBeNull();
+  });
 });

@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Notebook } from '../../src/background/notebook';
 import { Summarizer } from '../../src/background/summarizer';
+import { SERVER } from '../../src/core/server';
+import { AccountError } from '../../src/providers/account';
 import { withIds, type Block } from '../../src/core/article';
 import { parseSettings, type Settings } from '../../src/core/settings';
 import { articleText, checkPoint, MAX_CHARS, numbersIn, outputLangs, planSummary, pointLimits, readSummary, summaryCacheKey, summaryPrompt } from '../../src/core/summary';
@@ -16,6 +18,7 @@ let fetchFn: ReturnType<typeof vi.fn<typeof fetch>>;
 let summarizer: Summarizer;
 let n = 0;
 const draft = vi.fn();
+const memberToken = vi.fn<() => Promise<string>>();
 const event = (value: unknown) => `data: ${JSON.stringify(value)}\n\n`;
 /** Test double for a streamed answer: one event per piece. */
 const streamed = (pieces: string[], finish: string | null = 'stop') =>
@@ -30,8 +33,9 @@ beforeEach(async () => {
   settings = online();
   fetchFn = vi.fn<typeof fetch>(async () => streamed(GOOD));
   draft.mockReset();
+  memberToken.mockReset().mockResolvedValue('session-token');
   const notebook = new Notebook({ store, settings: async () => settings, apiKey: async () => 'sk-test', onlineAllowed: async () => true, changed: () => undefined, fetchFn: fetchFn as unknown as typeof fetch });
-  summarizer = new Summarizer({ store, notebook, draft, fetchFn: fetchFn as unknown as typeof fetch });
+  summarizer = new Summarizer({ store, notebook, memberToken, draft, fetchFn: fetchFn as unknown as typeof fetch });
 });
 
 describe('reading the answer', () => {
@@ -121,11 +125,11 @@ describe('checks', () => {
 describe('summarizer', () => {
   it('sends the whole text in one request and bills the same summary once', async () => {
     const blocks = article(4, 9000);
-    const [a, b] = await Promise.all([summarizer.summarize(blocks, 'en', settings), summarizer.summarize(blocks, 'en', settings)]);
+    const [a, b] = await Promise.all([summarizer.summarize(blocks, 'en', settings, 'key'), summarizer.summarize(blocks, 'en', settings, 'key')]);
     expect(a.summary).toMatchObject({ langs: ['en', 'tr'], mainIdea: ['Main idea.', 'Ana fikir.'], cut: false });
     expect(a.summary.points).toHaveLength(3);
     expect(b.summary).toEqual(a.summary);
-    expect(await summarizer.summarize(blocks, 'en', settings)).toMatchObject({ fromCache: true });
+    expect(await summarizer.summarize(blocks, 'en', settings, 'key')).toMatchObject({ fromCache: true });
     expect(fetchFn).toHaveBeenCalledTimes(1);
     expect(bodyOf().messages[1].content).toBe(articleText(blocks));
     expect((await store.usage()).monthUsd).toBeCloseTo(0.001, 5);
@@ -133,10 +137,10 @@ describe('summarizer', () => {
 
   it('asks again for another model or language', async () => {
     const blocks = article(4, 300);
-    await summarizer.summarize(blocks, 'en', settings);
-    await summarizer.summarize(blocks, 'en', parseSettings({ online: { enabled: true, models: { openrouter: { summary: 'test/other' } } } }));
+    await summarizer.summarize(blocks, 'en', settings, 'key');
+    await summarizer.summarize(blocks, 'en', parseSettings({ online: { enabled: true, models: { openrouter: { summary: 'test/other' } } } }), 'key');
     fetchFn.mockImplementation(async () => streamed(['# Ana fikir.\n- [2] Madde.']));
-    const { summary } = await summarizer.summarize(blocks, 'en', online({ summaryLang: 'tr' }));
+    const { summary } = await summarizer.summarize(blocks, 'en', online({ summaryLang: 'tr' }), 'key');
     expect(fetchFn).toHaveBeenCalledTimes(3);
     expect(summary).toMatchObject({ langs: ['tr'], mainIdea: ['Ana fikir.'], points: [{ texts: ['Madde.'] }] });
     expect(bodyOf(2).max_tokens).toBeLessThan(bodyOf(0).max_tokens);
@@ -144,14 +148,14 @@ describe('summarizer', () => {
 
   it('hands over the summary while it is being written', async () => {
     const blocks = article(4, 300);
-    await summarizer.summarize(blocks, 'en', settings);
+    await summarizer.summarize(blocks, 'en', settings, 'key');
     expect(draft).toHaveBeenCalledWith(expect.any(String), { mainIdea: ['Main idea.', 'Ana'], points: [] });
   });
 
   it('keeps two summaries of the same text apart while both are being written', async () => {
     const blocks = article(4, 300);
     fetchFn.mockImplementation(async (_, init) => String(init!.body).includes('French') ? streamed(['# Idée.\n- [2] Un.']) : streamed(GOOD));
-    await Promise.all([summarizer.summarize(blocks, 'en', settings), summarizer.summarize(blocks, 'en', online({ summaryLang: 'fr' }))]);
+    await Promise.all([summarizer.summarize(blocks, 'en', settings, 'key'), summarizer.summarize(blocks, 'en', online({ summaryLang: 'fr' }), 'key')]);
     const ideas = new Map<string, Set<string>>();
     for (const [key, { mainIdea }] of draft.mock.calls) ideas.set(key, (ideas.get(key) ?? new Set()).add(mainIdea[0]));
     expect([...ideas.values()].map((set) => [...set])).toEqual([['Main idea.'], ['Idée.']]);
@@ -162,13 +166,13 @@ describe('summarizer', () => {
     const models = { summary: 'same/model', word: 'same/model', pricing: { 'same/model': { prompt: 1e-7, completion: 1e-7 } } };
     for (const provider of ['openrouter', 'groq'] as const) {
       settings = parseSettings({ online: { enabled: true, provider, models: { [provider]: models } } });
-      expect(await summarizer.summarize(blocks, 'en', settings)).toMatchObject({ fromCache: false });
+      expect(await summarizer.summarize(blocks, 'en', settings, 'key')).toMatchObject({ fromCache: false });
     }
     expect(fetchFn.mock.calls.map(([url]) => new URL(url as string).host)).toEqual(['openrouter.ai', 'api.groq.com']);
   });
 
   it('does not keep the article text', async () => {
-    await summarizer.summarize(article(4, 300), 'en', settings);
+    await summarizer.summarize(article(4, 300), 'en', settings, 'key');
     expect(JSON.stringify(await store.exportAll())).not.toContain('explains queues');
     const db = await new Promise<IDBDatabase>((r) => { const o = indexedDB.open(`s${n}`); o.onsuccess = () => r(o.result); });
     const cache = await new Promise((r) => { const g = db.transaction('cache').objectStore('cache').getAll(); g.onsuccess = () => r(g.result); });
@@ -179,19 +183,19 @@ describe('summarizer', () => {
   it('refuses an answer whose points all cite invented paragraphs, records the usage and does not cache it', async () => {
     fetchFn.mockImplementationOnce(async () => streamed(['# Main idea.\n= Ana fikir.\n- [77] Text.\n= Metin.']));
     const blocks = article(4, 300);
-    await expect(summarizer.summarize(blocks, 'en', settings)).rejects.toMatchObject({ code: 'invalid_schema' });
+    await expect(summarizer.summarize(blocks, 'en', settings, 'key')).rejects.toMatchObject({ code: 'invalid_schema' });
     expect(fetchFn).toHaveBeenCalledTimes(1);
     expect((await store.usage()).monthUsd).toBeCloseTo(0.001, 5);
-    expect(await summarizer.summarize(blocks, 'en', settings)).toMatchObject({ fromCache: false });
+    expect(await summarizer.summarize(blocks, 'en', settings, 'key')).toMatchObject({ fromCache: false });
   });
 
   it('shows the paid part of a broken answer, marks it and does not cache it', async () => {
     fetchFn.mockImplementationOnce(async () => streamed(GOOD.slice(0, 2), null));
     const blocks = article(4, 300);
-    const { summary } = await summarizer.summarize(blocks, 'en', settings);
+    const { summary } = await summarizer.summarize(blocks, 'en', settings, 'key');
     expect(summary).toMatchObject({ cut: true, points: [{ texts: ['The queue separates work.', 'Kuyruk iş yükünü ayırır.'] }] });
     expect(fetchFn).toHaveBeenCalledTimes(1);
-    expect(await summarizer.summarize(blocks, 'en', settings)).toMatchObject({ fromCache: false, summary: { cut: false } });
+    expect(await summarizer.summarize(blocks, 'en', settings, 'key')).toMatchObject({ fromCache: false, summary: { cut: false } });
   });
 
   it.each([
@@ -199,31 +203,31 @@ describe('summarizer', () => {
     ['the second language', {}, ['# Main idea.\n= Ana fikir.\n- [2] It is ready.\n= Hazır.\n- [4] Do not delete it.\n= Onu sil'], ['It is ready.']],
   ])('leaves out the sentence in which the connection broke: %s', async (_, patch, pieces, kept) => {
     fetchFn.mockImplementation(async () => streamed(pieces, null));
-    const { summary } = await summarizer.summarize(article(4, 300), 'en', online(patch));
+    const { summary } = await summarizer.summarize(article(4, 300), 'en', online(patch), 'key');
     expect(summary.cut).toBe(true);
     expect(summary.points.map((p) => p.texts[0])).toEqual(kept);
   });
 
   it('keeps the main idea of a short text when the connection breaks after it', async () => {
     fetchFn.mockImplementation(async () => streamed(['# Main idea.\n= Ana fikir.\n'], null));
-    const { summary } = await summarizer.summarize(withIds([{ kind: 'paragraph', text: 'Only one.' }]), 'en', settings);
+    const { summary } = await summarizer.summarize(withIds([{ kind: 'paragraph', text: 'Only one.' }]), 'en', settings, 'key');
     expect(summary).toMatchObject({ cut: true, mainIdea: ['Main idea.', 'Ana fikir.'], points: [] });
   });
 
   it('reports a refusal once', async () => {
     fetchFn.mockImplementation(async () => new Response('', { status: 402 }));
-    await expect(summarizer.summarize(article(4, 300), 'en', settings)).rejects.toMatchObject({ code: 'credits' });
+    await expect(summarizer.summarize(article(4, 300), 'en', settings, 'key')).rejects.toMatchObject({ code: 'credits' });
     expect(fetchFn).toHaveBeenCalledTimes(1);
   });
 
   it('can be cancelled without stopping another one', async () => {
     fetchFn.mockImplementation((_, init) => new Promise((_r, reject) => init!.signal!.addEventListener('abort', () => reject(init!.signal!.reason))));
-    const run = summarizer.summarize(article(4, 300), 'en', settings);
+    const run = summarizer.summarize(article(4, 300), 'en', settings, 'key');
     const failed = expect(run).rejects.toMatchObject({ code: 'cancelled' });
     await vi.waitFor(() => expect(fetchFn).toHaveBeenCalled());
-    const other = summarizer.summarize(article(4, 300), 'en', online({ summaryLang: 'fr' }));
+    const other = summarizer.summarize(article(4, 300), 'en', online({ summaryLang: 'fr' }), 'key');
     await vi.waitFor(() => expect(fetchFn).toHaveBeenCalledTimes(2));
-    const key = (langs: Settings) => summaryCacheKey(planSummary(article(4, 300), 1).hash, outputLangs(langs, 'en'), 'openrouter', 'test/summary');
+    const key = (langs: Settings) => summaryCacheKey(planSummary(article(4, 300), 1).hash, outputLangs(langs, 'en'), { provider: 'openrouter', model: 'test/summary' });
     summarizer.cancel(key(settings));
     await failed;
     expect(fetchFn.mock.calls.map(([, init]) => init!.signal!.aborted)).toEqual([true, false]);
@@ -233,7 +237,73 @@ describe('summarizer', () => {
 
   it('never calls out while online mode is off', async () => {
     settings = parseSettings({});
-    await expect(summarizer.summarize(article(4, 300), 'en', settings)).rejects.toBeTruthy();
+    await expect(summarizer.summarize(article(4, 300), 'en', settings, 'key')).rejects.toBeTruthy();
     expect(fetchFn).not.toHaveBeenCalled();
+  });
+});
+
+describe('summary from the membership', () => {
+  const blocks = article(4, 300);
+  const ask = (patch: Record<string, unknown> = {}) => summarizer.summarize(blocks, 'en', parseSettings(patch), 'member');
+  const hosts = () => fetchFn.mock.calls.map(([url]) => new URL(url as string).origin);
+  const refuse = (status: number, error: string) => fetchFn.mockImplementation(async () => Response.json({ error }, { status }));
+
+  it('needs no key and sends only the text and the languages', async () => {
+    expect(await ask()).toMatchObject({ fromCache: false, summary: { langs: ['en', 'tr'], model: 'Satır', mainIdea: ['Main idea.', 'Ana fikir.'], cut: false } });
+    const [url, init] = fetchFn.mock.calls[0]!;
+    expect(url).toBe(`${SERVER}/summary`);
+    expect(init!.headers).toEqual({ authorization: 'Bearer session-token' });
+    expect(bodyOf()).toEqual({ langs: ['en', 'tr'], blocks: blocks.map(({ kind, text }) => ({ kind, text })) });
+    expect(draft).toHaveBeenCalled();
+    // The budget is for the user's own key.
+    expect((await store.usage()).monthRequests).toBe(0);
+  });
+
+  it('is not spent twice on the same article', async () => {
+    const [a, b] = await Promise.all([ask(), ask()]);
+    expect(b.summary).toEqual(a.summary);
+    expect(await ask()).toMatchObject({ fromCache: true });
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets the server write in the language of the article or in a chosen one', async () => {
+    fetchFn.mockImplementation(async () => streamed(['# Main idea.\n- [2] Point.']));
+    await ask({ summaryLang: 'source' });
+    await ask({ summaryLang: 'fr' });
+    expect([bodyOf(0).langs, bodyOf(1).langs]).toEqual([['source'], ['fr']]);
+  });
+
+  it('keeps apart what the user’s own key and the membership wrote', async () => {
+    await summarizer.summarize(blocks, 'en', settings, 'key');
+    expect(await summarizer.summarize(blocks, 'en', settings, 'member')).toMatchObject({ fromCache: false });
+    expect(hosts()).toEqual(['https://openrouter.ai', SERVER]);
+  });
+
+  it.each([
+    [401, 'signed_out', 'signed_out'], [402, 'plan_required', 'plan_required'], [429, 'daily_limit', 'daily_limit'], [429, 'monthly_limit', 'monthly_limit'], [429, 'service_limit', 'service_limit'],
+    [413, 'too_long', 'not_started'], [503, 'provider_down', 'not_started'], [504, 'uncertain', 'unsure'], [502, 'invalid_answer', 'unsure'],
+  ])('reports a refusal with %i %s once and never turns to the user’s own key', async (status, error, code) => {
+    refuse(status, error);
+    await expect(summarizer.summarize(blocks, 'en', settings, 'member')).rejects.toMatchObject({ message: code });
+    expect(hosts()).toEqual([SERVER]);
+  });
+
+  it('never turns to the membership when the user’s own key fails', async () => {
+    fetchFn.mockImplementation(async () => new Response('', { status: 402 }));
+    await expect(summarizer.summarize(blocks, 'en', settings, 'key')).rejects.toMatchObject({ code: 'credits' });
+    expect(hosts()).toEqual(['https://openrouter.ai']);
+  });
+
+  it('sends nothing without a session', async () => {
+    memberToken.mockRejectedValue(new AccountError('signed_out'));
+    await expect(ask()).rejects.toMatchObject({ code: 'signed_out' });
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it('shows what arrived of a broken answer, does not repeat it and does not keep it', async () => {
+    fetchFn.mockImplementationOnce(async () => streamed(GOOD.slice(0, 2), null));
+    expect((await ask()).summary).toMatchObject({ cut: true, points: [{ texts: ['The queue separates work.', 'Kuyruk iş yükünü ayırır.'] }] });
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    expect(await ask()).toMatchObject({ fromCache: false });
   });
 });

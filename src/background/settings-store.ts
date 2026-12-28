@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { accountError, membership } from '../core/account';
 import type { ProviderId } from '../core/online-providers';
 import { parseSettings, type Settings } from '../core/settings';
 
@@ -34,11 +35,11 @@ export const saveApiKey = (provider: ProviderId, key: string): Promise<void> =>
 
 const ACCOUNT = 'account';
 const accountSchema = z.object({
-  token: z.string(), id: z.string(), email: z.string(), paidUntil: z.number().nullable(),
+  token: z.string(), id: z.string(), email: z.string(), paidUntil: z.number().nullable(), ...membership,
   triedAt: z.number().nullable(), syncedAt: z.number().nullable(),
   /** Words too large to sync. */
   skipped: z.number(),
-  error: z.enum(['offline', 'no_permission', 'cancelled', 'signed_out', 'plan_required', 'notebook_full', 'newer_format', 'server_down']).nullable(),
+  error: accountError.nullable(),
 });
 export type Account = z.infer<typeof accountSchema>;
 

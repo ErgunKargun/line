@@ -15,7 +15,7 @@ import { readerSettings } from '../src/core/settings';
 import { cleanUrl } from '../src/core/url';
 import { Store } from '../src/db/store';
 import { panelRequest, type AccountState, readerRequest, type ExtractReply, type HelloReply, type KnownWord, type Mark, type PageCommand, type PanelEvent, type PanelRequest, type ReaderRequest, type Reply } from '../src/messages';
-import { AccountError } from '../src/providers/account';
+import { AccountError, pageCode } from '../src/providers/account';
 import { listModels, ProviderError } from '../src/providers/chat';
 import type { Encounter, Word } from '../src/core/types';
 
@@ -37,7 +37,6 @@ export default defineBackground(() => {
     });
     // Before any new work: whatever was in flight belonged to a worker that no longer exists.
     void notebook.recover();
-    const summarizer = new Summarizer({ store, notebook, draft: (key, draft) => tellPanels({ event: 'summary', key, draft }) });
     const syncer = new Syncer({
       store,
       settings: loadSettings,
@@ -47,6 +46,7 @@ export default defineBackground(() => {
       received: () => void refreshPages(),
       changed: () => tellPanels({ event: 'account' }),
     });
+    const summarizer = new Summarizer({ store, notebook, memberToken: () => syncer.token(), draft: (key, draft) => tellPanels({ event: 'summary', key, draft }) });
     void syncer.refresh();
     return { store, notebook, summarizer, syncer };
   })();
@@ -212,13 +212,19 @@ export default defineBackground(() => {
         // Read again here: what is sent is what the page shows now, and it must equal what the user reviewed.
         const page = await toPage<ExtractReply>(message.tabId, { type: 'extract', scope: message.scope });
         if (!page || contentHash(page.blocks) !== message.contentHash) throw new Error('changed');
-        return summarizer.summarize(page.blocks, page.lang, await loadSettings());
+        return summarizer.summarize(page.blocks, page.lang, await loadSettings(), message.source);
       }
       case 'cancel-summary':
         summarizer.cancel(message.key);
         return true;
       case 'account':
         return accountState();
+      case 'check-account':
+        await syncer.check();
+        return true;
+      case 'open-membership':
+        await chrome.tabs.create({ url: `${SERVER}/${(await loadSettings()).uiLang}#code=${await pageCode(await syncer.token())}` });
+        return true;
       case 'sign-in':
         await syncer.signIn();
         return accountState();

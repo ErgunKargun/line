@@ -49,6 +49,8 @@ export const settingsSchema = z.object({
   localSummary: z.boolean().default(false),
   /** Both languages of the reader, the language of the article, or one language. */
   summaryLang: z.union([z.enum(['both', 'source']), lang]).default('both'),
+  /** Who writes summaries: the user's own provider or the Satır membership. Null until the user picks one. */
+  summarySource: z.enum(['key', 'member']).nullable().default(null),
   /** Lets sentences and page addresses leave with the synced words. */
   syncContext: z.boolean().default(false),
   online: z.preprocess(nestModels, z

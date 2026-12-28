@@ -2,7 +2,7 @@
 
 İnternette okurken kelimeye çift tıkla; anlamını yerinde gör, defterine eklensin, kaybolmasın. Haber, blog, bilim, tarih, yemek, yazılım: her tür metinde çalışır.
 
-Satır bağımsız bir Chrome eklentisidir (Manifest V3, Chrome 138+). Hesap gerekmez. Defter bu cihazda, eklentinin kendi IndexedDB alanında durur; istersen Google ile giriş yapıp diğer cihazlarınla eşitleyebilirsin (ücretli üyelik).
+Satır bağımsız bir Chrome eklentisidir (Manifest V3, Chrome 138+). Hesap gerekmez. Defter bu cihazda, eklentinin kendi IndexedDB alanında durur; istersen Google ile giriş yapıp diğer cihazlarınla eşitleyebilir ve özeti Satır'a yazdırabilirsin (ücretli üyelik).
 
 ## Kurulum
 
@@ -68,6 +68,7 @@ Kısayollar `chrome://extensions/shortcuts` sayfasından değişir. Seçime sağ
 | **Chrome çevirisi** | Sözlükte olmayanlar için cihaz üzerinde çeviri. Dil paketi Ayarlar'dan bir kez indirilir; panel veya ayarlar sayfası açıkken çalışır. | Yalnızca paket indirme |
 | **Chrome yerel özeti** | İsteğe bağlı. Yazının özeti, yazının dilinde. | Yok (model ilk kullanımda iner) |
 | **Yapay zekâ sağlayıcısı** | İsteğe bağlı. Cümleye göre çeviri, tanım ve özet. Kendi anahtarın ve ücretin. | Var |
+| **Satır üyeliği** | İsteğe bağlı. Yalnızca özet; anahtar istemez. | Var |
 
 Paketteki sözlük, kelimenin çevresindeki sözcüklere bakarak anlamları sıralar ama doğru anlamı garanti etmez. Birden çok anlam varsa kart bunu söyler ve diğerlerini seçmene izin verir.
 
@@ -103,9 +104,10 @@ Karta bakmak yanıt sayılmaz. Sekmenin altında zamanı gelen kelime sayısı g
 
 - **Dil:** özet iki dilde (öğrendiğin dil ve altında ana dilin), yazının kendi dilinde veya seçtiğin tek bir dilde yazılır. Seçim hatırlanır.
 - **Akış:** özet yazılırken görünür. Bağlantı yarıda koparsa gelen bölüm kalır ve eksik olduğu yazılır.
-- **Tek istek:** yazı tek istekte gider; en fazla 120.000 karakter (yaklaşık 20.000 kelime). Daha uzunsa bir bölüm seçmen istenir. Aynı yazı, dil, sağlayıcı ve model için ikinci kez istek gitmez.
+- **Tek istek:** yazı tek istekte gider; en fazla 120.000 karakter (yaklaşık 20.000 kelime). Daha uzunsa bir bölüm seçmen istenir. Aynı yazı, dil ve hazırlayan için ikinci kez istek gitmez.
+- **Hazırlayan:** *Kendi anahtarım* (Ayarlar → *Yapay zekâ*; ücretini sağlayıcına ödersin) veya *Satır üyeliği* (aşağıda). Biri çalışmazsa ötekine kendiliğinden geçilmez.
 
-Bu özet bir yapay zekâ sağlayıcısı ister ve yalnızca düğmeye basınca çalışır. Önce gönderilecek metni, modeli ve tahmini tüketimi gösterir. Her madde kaynak paragrafa bağlıdır; yazıda olmayan bir paragrafa atıf yapan madde gösterilmez. Sayılar kaynakla veya iki dil arasında uyuşmazsa ya da olumsuzluk iki dilde farklıysa madde işaretlenir. Bu denetim basit bir ön kontroldür, özetin doğru olduğunu kanıtlamaz.
+Bu özet yalnızca düğmeye basınca çalışır. Önce gönderilecek metni ve modelle tahmini tüketimi ya da kalan özet hakkını gösterir. Her madde kaynak paragrafa bağlıdır; yazıda olmayan bir paragrafa atıf yapan madde gösterilmez. Sayılar kaynakla veya iki dil arasında uyuşmazsa ya da olumsuzluk iki dilde farklıysa madde işaretlenir. Bu denetim basit bir ön kontroldür, özetin doğru olduğunu kanıtlamaz.
 
 **Bu bilgisayarda özet.** Ayarlardan açarsan Chrome'un kendi modeli yazıyı bilgisayarında özetler. Anahtar ve ücret istemez, metin dışarı çıkmaz, özet kaydedilmez. Kapalı gelir. Özet yazının dilinde olur; hangi dillerin çalıştığını Chrome belirler, Türkçe yoktur. Maddeler kaynak paragrafa bağlanmaz ve doğruluk denetiminden geçmez; Chrome bu bilgiyi vermiyor. Model ilk kullanımda iner ve güçlü bir bilgisayar ister. Ayarlar bilgisayarın uygun olup olmadığını Chrome'a sorar ve gösterir; uygun değilse seçenek açılamaz. Yapay zekâ sağlayıcısına kendiliğinden geçilmez.
 
@@ -117,6 +119,20 @@ Ayarlar → *Hesap ve eşitleme* → **Google ile giriş yap**. Kelimeler, anlam
 - Aynı kelime iki cihazda birden değişirse iki hali birleştirilir; not ve anlam seçimi gibi yalnızca bir yanda değişenler korunur. Bir cihazda düzenlenip ötekinde silinen kelime kalır.
 - Göndermek üyelik ister; almak istemez.
 - Defter sunucuda şifrelidir ama anahtar da oradadır; uçtan uca şifreleme değildir.
+
+### Üyelik
+
+İki paket vardır; **Eşitleme + Özet** ötekini de kapsar. Fiyatlar üyelik sayfasındadır.
+
+| | Eşitleme | Eşitleme + Özet |
+|---|---|---|
+| Cihazlar arası eşitleme | 50 MB | 50 MB |
+| Satır'ın hazırladığı özet | Yok | Ayda 200, günde 20; yazı başına 120.000 karakter |
+
+- **Üyelik al** düğmesi (Ayarlar → *Hesap* ve özet ekranı) üyelik sayfasını hesabınla açar. Oturum bilgin adrese yazılmaz; sayfa bir dakika geçerli, tek kullanımlık bir kod alır.
+- Bütün üyelerin ortak günlük sınırı 200 özettir; dolarsa hakkından düşmez.
+- Önbellekteki özet hak harcamaz. Yarıda kesilen özet harcar, çünkü model çalışmıştır.
+- Kendi anahtarınla özet üyelik istemez.
 
 Sunucu, girişi yalnızca tanıdığı eklenti kimliklerinden kabul eder. GitHub'dan indirilen paketin kimliği açıldığı klasöre göre değiştiği için giriş orada şimdilik yalnızca geliştiricinin kurulumunda çalışır; mağaza sürümünde herkes için açılacak.
 
@@ -134,7 +150,7 @@ Sunucu ayrı ve kapalı bir depodadır (`line-server`). Adresi `src/core/server.
 | `contextMenus` | Sağ tık menüsünde seçimi eklemek | Her zaman |
 | Site erişimi (isteğe bağlı) | "Bu sitede hep açık" | Yalnızca onayladığın site |
 | Seçtiğin sağlayıcının adresi (isteğe bağlı) | Çeviri ve özet | Yalnızca o sağlayıcıyı açınca |
-| Eşitleme sunucusu (isteğe bağlı) | Hesap ve eşitleme | Giriş düğmesine basınca |
+| Satır sunucusu (isteğe bağlı) | Hesap, eşitleme ve üyelikle özet | Giriş düğmesine basınca |
 
 Parola ve form alanları, düzenleyiciler, kod blokları, gizli öğeler ile posta, ödeme ve hesap siteleri okunmaz. "Hiç çalışmasın" listesi her izinden önce gelir.
 
@@ -145,9 +161,9 @@ Parola ve form alanları, düzenleyiciler, kod blokları, gizli öğeler ile pos
 | Kelime, anlam, not, tekrar tarihi | Bu cihaz; giriş yaptıysan eşitleme sunucusu | Yalnızca giriş yaparsan veya dışa aktarırsan |
 | Kaynak cümle ve çevresi | Bu cihaz; ayardan kapatılabilir | Yapay zekâ ve cümle gönderimi açıksa seçimin geçtiği kısaltılmış tek cümle. Eşitlemede yalnızca ayrıca seçersen |
 | Sayfa adresi ve başlığı | Bu cihaz | Yalnızca eşitlemede ayrıca seçersen |
-| Makale metni | Kalıcı tutulmaz | Yalnızca yapay zekâ özeti için, önizleyip onayladığında |
+| Makale metni | Kalıcı tutulmaz | Yalnızca internetteki modelle özet için, önizleyip onayladığında: seçimine göre kendi sağlayıcına ya da Satır sunucusu üzerinden Cloudflare Workers AI'a |
 | API anahtarları | Oturum belleği | Her biri yalnızca kendi sağlayıcısına; yedeğe ve CSV'ye girmez |
-| Özetler | Yapay zekâ özeti bu cihazda önbellekte; yerel özet saklanmaz | Hayır |
+| Özetler | İnternetteki modelin özeti bu cihazda önbellekte; yerel özet saklanmaz | Hayır |
 
 OpenRouter istekleri varsayılan olarak veri toplamayan sağlayıcılarla sınırlanır. Öteki sağlayıcılarda kendi koşulları geçerlidir. Yerel moddan kendiliğinden harici servise geçilmez.
 

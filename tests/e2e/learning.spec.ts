@@ -1,4 +1,5 @@
-import { doubleClick, expect, lookupReply, SITE, streamReply, summaryReply, test, type Satir } from './fixtures';
+import { SERVER } from '../../src/core/server';
+import { doubleClick, expect, lookupReply, PAGE_CODE, SITE, streamReply, summaryReply, test, type Satir } from './fixtures';
 
 const summaryTab = async (satir: Satir, path: string) => {
   const page = await satir.open(path);
@@ -215,7 +216,14 @@ test('local summary: off by default, then runs on this computer without any requ
   await expect(summary.locator('li')).toHaveText(['<b>Local</b> point', 'true']);
   expect(openrouter.requests).toHaveLength(0);
 
-  await panel.getByRole('button', { name: 'Geri' }).click();
+  // The way to an online summary stays open next to it, and choosing one sends nothing.
+  await panel.getByLabel('Özeti hazırlayan').selectOption('member');
+  await expect(summary).toContainText('Google ile giriş yap');
+  await expect(summary.locator('li')).toHaveText(['<b>Local</b> point', 'true']);
+  await expect(panel.getByRole('button', { name: 'Gönder ve özetle' })).toBeDisabled();
+  expect(openrouter.requests).toHaveLength(0);
+
+  await panel.getByRole('button', { name: 'Vazgeç' }).click();
   await page.evaluate(() => {
     document.querySelector('article')!.innerHTML = `<h1>Fırtına</h1>${'<p>Bu yazı Türkçe yazılmış uzun bir paragraftır ve çiftçilerin fırtınadan sonra ne yaptığını anlatır.</p>'.repeat(12)}`;
   });
@@ -256,3 +264,79 @@ for (const [answer, message] of [
     }
   });
 }
+
+test('summary from the membership: bought from the extension, spent once, and never in place of the own key', async ({ satir, openrouter }) => {
+  const { account } = openrouter;
+  const page = await satir.open('/article.html');
+  const panel = await satir.panel(page);
+  const summary = panel.locator('.summary');
+  const summaries = () => account.requests.filter((r) => r.path === '/summary');
+  await panel.getByRole('tab', { name: 'Özet' }).click();
+  await expect(summary).toContainText('kendi yapay zekâ anahtarın veya Satır üyeliği');
+  await panel.getByRole('button', { name: 'Yazının tamamını özetle' }).click();
+  // Nothing is chosen for the user, and nothing can be sent before they choose.
+  await expect(panel.getByLabel('Özeti hazırlayan')).toHaveValue('');
+  await expect(panel.getByRole('button', { name: 'Gönder ve özetle' })).toBeDisabled();
+  await panel.getByLabel('Özeti hazırlayan').selectOption({ label: 'Satır üyeliği' });
+  await expect(summary).toContainText('Google ile giriş yap');
+  await expect(summary).toContainText('Cloudflare');
+  await expect(panel.getByRole('button', { name: 'Gönder ve özetle' })).toBeDisabled();
+  expect(account.requests).toHaveLength(0);
+
+  const options = await satir.options('account');
+  await options.getByRole('button', { name: 'Google ile giriş yap' }).click();
+  await expect(options.getByText('Hesap: reader@example.com')).toBeVisible();
+  // Signed in, but not a member. Both places lead to the page that sells it, without the session in the address.
+  await expect(summary).toContainText('Eşitleme + Özet üyeliği gerekir');
+  for (const place of [panel, options]) {
+    await place.bringToFront();
+    const opened = satir.context.waitForEvent('page');
+    await place.getByRole('button', { name: 'Üyelik al' }).click();
+    const shop = await opened;
+    await expect.poll(() => shop.url()).toBe(`${SERVER}/tr#code=${PAGE_CODE}`);
+    await shop.close();
+  }
+
+  account.membership = { plan: 'summary', summariesLeft: { today: 20, month: 200 } };
+  await options.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(options.getByText('Paketin: Eşitleme + Özet')).toBeVisible();
+  await expect(options.getByRole('button', { name: 'Üyelik sayfası' })).toBeVisible();
+  await expect(summary).toContainText('bugün 20, bu ay 200');
+  await panel.bringToFront();
+
+  account.summary = (body) => {
+    account.membership.summariesLeft = { today: 19, month: 199 };
+    return summaryReply({ messages: [null, { content: body.blocks.map((b: any, i: number) => `[${i + 1}] ${b.kind === 'heading' ? '(heading) ' : ''}${b.text}`).join('\n') }] });
+  };
+  await panel.getByRole('button', { name: 'Gönder ve özetle' }).click();
+  await expect(panel.locator('.idea')).toHaveText('Kuyruk, ani yükü yumuşatır.');
+  await expect(panel.locator('.pair')).toHaveCount(3);
+  await panel.locator('.pair').nth(0).getByRole('button', { name: 'Yazıdaki yerini göster' }).click();
+  await expect(page.locator('#p3')).toBeInViewport();
+  await panel.bringToFront();
+  const sent = summaries()[0]!;
+  expect(sent.auth).toMatch(/^Bearer test-session-token/);
+  expect(Object.keys(sent.body)).toEqual(['langs', 'blocks']);
+  for (const text of ['Secret page title', '127.0.0.1', 'Hidden paragraph']) expect(JSON.stringify(sent.body)).not.toContain(text);
+
+  // The same article again costs nothing.
+  const again = async () => {
+    await panel.getByRole('button', { name: 'Yazının tamamını özetle' }).click();
+    await expect(summary).toContainText('bugün 19, bu ay 199');
+    await panel.getByRole('button', { name: 'Gönder ve özetle' }).click();
+  };
+  await panel.getByRole('button', { name: 'Geri' }).click();
+  await again();
+  await expect(summary).toContainText('Kayıtlı özet');
+  expect(summaries()).toHaveLength(1);
+
+  // A refusal is shown, and the user's own key stays out of it.
+  await satir.useOpenRouter();
+  await satir.setSettings({ summaryLang: 'source' });
+  account.summary = () => ({ status: 429, json: { error: 'service_limit' } });
+  await panel.getByRole('button', { name: 'Geri' }).click();
+  await again();
+  await expect(panel.locator('[role=alert]')).toContainText('ortak günlük sınırı');
+  expect(summaries()).toHaveLength(2);
+  expect(openrouter.requests).toHaveLength(0);
+});
