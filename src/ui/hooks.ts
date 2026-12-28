@@ -3,7 +3,7 @@ import { loadSettings, onSettings, saveSettings } from '../background/settings-s
 import { translator, type Translate } from '../core/i18n';
 import type { Settings } from '../core/settings';
 import { Store, type NotebookEntry } from '../db/store';
-import type { PanelEvent, TabState } from '../messages';
+import type { AccountState, PanelEvent, TabState } from '../messages';
 import { send } from '../send';
 
 export function useSettings(): { settings: Settings | null; t: Translate; update: (patch: Partial<Settings>) => Promise<void> } {
@@ -38,6 +38,23 @@ export function usePanelEvents(listener: (event: PanelEvent) => void): void {
     chrome.runtime.onMessage.addListener(handler);
     return () => chrome.runtime.onMessage.removeListener(handler);
   }, []);
+}
+
+/** The signed-in account: null when signed out, undefined until read. While `watched`, news of the membership are fetched, also on return from the purchase page. */
+export function useAccount(watched: boolean): AccountState | null | undefined {
+  const [account, setAccount] = useState<AccountState | null>();
+  const load = useCallback(async () => setAccount(await send<AccountState | null>({ type: 'account' })), []);
+  useEffect(() => void load(), [load]);
+  usePanelEvents((event) => event.event === 'account' && void load());
+  useEffect(() => {
+    if (!watched) return;
+    // Without an answer the last known state stays on screen.
+    const check = () => void send({ type: 'check-account' }).catch(() => undefined);
+    check();
+    window.addEventListener('focus', check);
+    return () => window.removeEventListener('focus', check);
+  }, [watched]);
+  return account;
 }
 
 /** The current time for rendering, renewed often enough for "due" labels. */

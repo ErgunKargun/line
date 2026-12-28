@@ -1,7 +1,8 @@
+import type { AccountErrorCode } from '../core/account';
 import type { Settings } from '../core/settings';
 import { syncValue } from '../core/sync';
 import type { Store, SyncChange } from '../db/store';
-import { AccountError, deleteAccount, getProfile, pull, push, signIn, signOut, type AccountErrorCode } from '../providers/account';
+import { AccountError, deleteAccount, getProfile, pull, push, signIn, signOut } from '../providers/account';
 import type { Account } from './settings-store';
 
 // Below the server's limits of 100 words, 1 MB a request and 200 000 characters a word.
@@ -33,6 +34,33 @@ export class Syncer {
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private readonly deps: SyncDeps) {}
+
+  /** The session, for a request the user just asked for. */
+  async token(): Promise<string> {
+    const account = await this.deps.load();
+    if (!account) throw new AccountError('signed_out');
+    if (!(await this.deps.allowed())) throw new AccountError('no_permission');
+    return account.token;
+  }
+
+  /** Asks what the membership allows now, without syncing. */
+  async check(): Promise<void> {
+    const { session } = this;
+    let news: Partial<Account>;
+    try {
+      news = await getProfile(await this.token());
+    } catch (reason) {
+      // Being offline says nothing about the account.
+      if (!(reason instanceof AccountError) || (reason.code !== 'signed_out' && reason.code !== 'no_permission')) return;
+      news = { error: reason.code };
+    }
+    const account = await this.deps.load();
+    if (!account || this.session !== session) return;
+    await this.deps.save({ ...account, ...news });
+    this.deps.changed();
+    // A membership that has just begun lets the waiting changes go.
+    if (account.error === 'plan_required' && news.plan) void this.sync();
+  }
 
   /** After an edit: waits a moment so a burst of changes travels together. */
   soon(): void {
@@ -115,7 +143,7 @@ export class Syncer {
     if (!account) return;
     let error: AccountErrorCode | null = null;
     let skipped = account.skipped;
-    let profile = { id: account.id, email: account.email, paidUntil: account.paidUntil };
+    let profile: Partial<Account> = {};
     try {
       if (!(await this.deps.allowed())) throw new AccountError('no_permission');
       profile = await getProfile(account.token);

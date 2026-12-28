@@ -1,8 +1,9 @@
 import { z } from 'zod';
+import { membership, type AccountErrorCode } from '../core/account';
+import type { Block } from '../core/article';
 import { SERVER } from '../core/server';
 import { syncValue, type SyncValue } from '../core/sync';
-
-export type AccountErrorCode = 'offline' | 'no_permission' | 'cancelled' | 'signed_out' | 'plan_required' | 'notebook_full' | 'newer_format' | 'server_down';
+import { readStream } from './chat';
 
 export class AccountError extends Error {
   constructor(readonly code: AccountErrorCode) {
@@ -10,7 +11,7 @@ export class AccountError extends Error {
   }
 }
 
-const profile = z.object({ id: z.string().min(1), email: z.string(), paidUntil: z.number().nullable() });
+const profile = z.object({ id: z.string().min(1), email: z.string(), paidUntil: z.number().nullable(), ...membership });
 export type Profile = z.infer<typeof profile>;
 const pushed = z.object({ saved: z.array(z.object({ key: z.string(), rev: z.number().int() })), conflicts: z.array(z.string()) });
 const page = z.object({ items: z.array(z.object({ key: z.string(), rev: z.number().int(), value: z.unknown() })), cursor: z.string().max(100), more: z.boolean() });
@@ -30,7 +31,7 @@ async function call<T>(method: string, path: string, schema: z.ZodType<T> | null
   }
   const body: unknown = response.status === 204 ? null : await response.json().catch(() => null);
   if (!response.ok) {
-    const code = z.object({ error: z.enum(['signed_out', 'plan_required', 'notebook_full']) }).safeParse(body).data?.error;
+    const code = z.object({ error: z.enum(['signed_out', 'plan_required', 'notebook_full', 'payment_down']) }).safeParse(body).data?.error;
     throw new AccountError(code ?? 'server_down');
   }
   if (!schema) return undefined as T;
@@ -52,6 +53,8 @@ export async function signIn(): Promise<string> {
 }
 
 export const getProfile = (token: string): Promise<Profile> => call('GET', '/me', profile, { token });
+/** Opens the membership page once, within a minute. The session token itself never gets into an address. */
+export const pageCode = async (token: string): Promise<string> => (await call('POST', '/buy/code', z.object({ code: z.string().regex(/^[\w-]{43}$/) }), { token })).code;
 export const signOut = (token: string): Promise<void> => call('DELETE', '/auth/session', null, { token });
 export const deleteAccount = (token: string): Promise<void> => call('DELETE', '/me', null, { token });
 
@@ -76,3 +79,46 @@ export async function pull(token: string, cursor: string): Promise<{ items: Remo
 }
 
 export const push = (token: string, items: string): Promise<z.infer<typeof pushed>> => call('POST', '/sync', pushed, { token, body: `{"items":[${items}]}` });
+
+// ---- summary -----------------------------------------------------------------
+
+const refusal = z.object({ error: z.enum(['signed_out', 'plan_required', 'daily_limit', 'monthly_limit', 'service_limit']) });
+type SummaryErrorCode = z.infer<typeof refusal>['error'] | 'not_started' | 'unsure';
+/** The server refused; nothing of a summary has arrived. */
+export class SummaryError extends Error {
+  constructor(readonly code: SummaryErrorCode) {
+    super(code);
+  }
+}
+
+async function summaryRefusal(response: Response): Promise<SummaryError> {
+  const { data } = refusal.safeParse(await response.json().catch(() => null));
+  // The server counts a summary before it asks the model, and takes it back only when it answers 503.
+  return new SummaryError(data?.error ?? (response.status < 500 || response.status === 503 ? 'not_started' : 'unsure'));
+}
+
+interface SummaryRequest {
+  token: string;
+  /** Language codes, or "source" for the language of the article. */
+  langs: string[];
+  blocks: readonly Block[];
+  timeoutMs: number;
+  signal: AbortSignal;
+}
+/** A summary from the membership. Sent once; the answer has the same form as that of the user's own provider. */
+export async function streamSummary({ token, langs, blocks, timeoutMs, signal: stop }: SummaryRequest, onText: (text: string) => void, fetchFn: typeof fetch = fetch): Promise<void> {
+  let refused: SummaryError | null = null;
+  try {
+    await readStream({ provider: 'openai', prompt: '', timeoutMs, signal: stop }, async (signal) => {
+      const response = await fetchFn(`${SERVER}/summary`, {
+        method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error', cache: 'no-store', signal,
+        headers: { authorization: `Bearer ${token}` },
+        body: JSON.stringify({ langs, blocks: blocks.map(({ kind, text }) => ({ kind, text })) }),
+      });
+      if (response.ok) return response;
+      throw (refused = await summaryRefusal(response));
+    }, onText);
+  } catch (error) {
+    throw refused ?? error;
+  }
+}

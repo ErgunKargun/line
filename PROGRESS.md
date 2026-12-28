@@ -2,7 +2,7 @@
 
 Yeni oturum buradan başlar. Son güncelleme: 28 Aralık 2026.
 
-**İlk eksik adım:** eşitlemeyi yayındaki sunucuyla iki cihazda denemek (not yazma, düzenleme, silme, kaldırıp yeniden kurma). Gerçek Google hesabıyla giriş, üyelik ve ilk eşitleme çalıştı. Arayüz 0.5.0 ile yenilendi (`DESIGN.md`). Sonraki: mağaza başvurusu (`store/BASVURU.md`). Ondan önce README'deki "Elle doğrulanacaklar" listesi gerçek Chrome'da denenmeli. Kodda bilinen eksik P0 veya P1 maddesi yok.
+**İlk eksik adım:** eşitlemeyi yayındaki sunucuyla iki cihazda denemek (not yazma, düzenleme, silme, kaldırıp yeniden kurma). Gerçek Google hesabıyla giriş, üyelik ve ilk eşitleme çalıştı. Sonraki: satışı açmadan önce üyelikle özeti en az on Türkçe yazıda ve satın almayı Paddle'ın deneme ortamında baştan sona denemek (`line-server` README, *Ödeme*), sonra mağaza başvurusu (`store/BASVURU.md`). Ondan önce README'deki "Elle doğrulanacaklar" listesi gerçek Chrome'da denenmeli. Kodda bilinen eksik P0 veya P1 maddesi yok.
 
 ## Durum
 
@@ -20,19 +20,19 @@ Yeni oturum buradan başlar. Son güncelleme: 28 Aralık 2026.
 | 0.5.0: "Satır arası" arayüzü (kart, panel, işaretler, ayarlar, simge) | Tamam |
 | 0.6.0: sekiz yapay zekâ sağlayıcısı, kendi anahtarınla | Tamam (yalnızca sahte sunucuyla denendi) |
 | 0.7.0: yazılırken görünen özet, dil seçimi | Tamam (yalnızca sahte sunucuyla denendi) |
-| Sunucuda özet | Sunucu tarafı hazır, eklentiye bağlanmadı |
+| 0.8.0: üyelik düğmesi ve üyelikle özet | Tamam (yalnızca sahte sunucuyla denendi); satış sunucuda kapalı |
 | Mağaza metinleri, görseller, gizlilik politikası | Hazır, gönderilmedi |
 
-## Son test sonuçları (sürüm 0.7.0)
+## Son test sonuçları (sürüm 0.8.0)
 
 Hepsi Linux'ta, Chromium 159 ve Node 22 ile çalıştı.
 
 | Paket | Sonuç |
 |---|---|
 | Kod kuralları (`npm run lint`) ve tip denetimi | Temiz |
-| Birim (`npm test`) | 243 / 243 |
+| Birim (`npm test`) | 266 / 266 |
 | Tarayıcı: ilk akış, kabul senaryoları | 27 / 27 |
-| Tarayıcı: genel metin, tekrar ve özet | 13 / 13 |
+| Tarayıcı: genel metin, tekrar ve özet | 14 / 14 |
 | Tarayıcı: izin ve gerçek yan panel | 2 / 2 |
 | Tarayıcı: giriş ve eşitleme | 1 / 1 |
 | Tarayıcı: performans | 1 / 1 |
@@ -42,17 +42,17 @@ Hepsi Linux'ta, Chromium 159 ve Node 22 ile çalıştı.
 
 | Ölçü (p95) | Sonuç | Hedef |
 |---|---|---|
-| Çift tıktan ilk görsel yanıta | 13,7 ms | 100 ms |
-| Yerel kart | 37,5 ms | 150 ms |
-| Üzerine gelince kart (250 ms bekleme hariç) | 10,0 ms | 150 ms |
-| Defterde arama (tek ölçüm) | 36,6 ms | yok |
+| Çift tıktan ilk görsel yanıta | 14,5 ms | 100 ms |
+| Yerel kart | 39,0 ms | 150 ms |
+| Üzerine gelince kart (250 ms bekleme hariç) | 10,9 ms | 150 ms |
+| Defterde arama (tek ölçüm) | 41,2 ms | yok |
 
 ## Nasıl doğrulandı?
 
 - **Gerçek yan panel:** testte araç çubuğu tıklandı, `activeTab` izni alındı ve Chrome'un açtığı gerçek panel sayfası bulundu. Panelin içeriği aynı sayfa ayrı sekmede açılarak sınandı.
 - **Test derlemesi:** testler paketin geçici bir kopyasına `127.0.0.1` ve `openrouter.ai` izni, ikinci sağlayıcı testi için `api.anthropic.com` izni ekler; giriş testi için sunucu adresi ve `identity` de eklenir. İzin testi değişmemiş manifestle çalışır. Dağıtım paketinde bu izinler yoktur.
 - **Yapay zekâ sağlayıcıları:** yanıtlar yerel sahte sunucudandır. İstek biçimleri sağlayıcıların belgelerinden alındı.
-- **Eşitleme:** birim ve tarayıcı testleri sahte sunucu kullanır. Sunucunun gerçek adresi testte bu bilgisayara yönlendirilir; istek dışarı çıkmaz. Aynı iki cihaz akışı bir kez `line-server` kodunun kendisine karşı da çalıştırıldı (230 kelime, eşzamanlı düzenleme, silme).
+- **Eşitleme ve üyelik:** birim ve tarayıcı testleri sahte sunucu kullanır. Sunucunun gerçek adresi testte bu bilgisayara yönlendirilir; istek dışarı çıkmaz. Aynı iki cihaz akışı bir kez `line-server` kodunun kendisine karşı da çalıştırıldı (230 kelime, eşzamanlı düzenleme, silme).
 - **Site izninin geri alınması:** sahte Chrome API'siyle birim testinde sınandı.
 
 ## Bu ortamda doğrulanamayanlar
@@ -63,6 +63,8 @@ Hepsi Linux'ta, Chromium 159 ve Node 22 ile çalıştı.
 - Chrome'un yerel özet modeli: indirme, desteklenen diller ve özet kalitesi (testler sahte API kullanır)
 - Hiçbir sağlayıcıya gerçek çağrı: anahtarın kabulü, istek biçimi, çeviri ve özet kalitesi, gerçek ücret
 - Yayındaki sunucuyla iki cihaz arasında eşitleme
+- Üyelikle gerçek özet ve gerçek satın alma: Cloudflare modelinin Türkçe kalitesi, Paddle penceresi, üyeliğin ödemeden sonra açılması
+- CI, eşitleme tarayıcı testini (`account.spec.ts`) çalıştırmaz; yerelde `npm run check` çalıştırır
 - Windows ve macOS
 
 ## Kararlar
@@ -88,6 +90,9 @@ Hepsi Linux'ta, Chromium 159 ve Node 22 ile çalıştı.
 - Cümle ve adreslerin eşitlenmesi ayrı ve kapalı bir seçenektir; her cihazda ayrı seçilir.
 - Sunucu girişi yalnızca `line-server` ayarındaki `EXTENSION_IDS` listesinde olan eklentilerden kabul eder. Paketlenmemiş eklentinin kimliği klasör yolundan üretilir; mağaza kimliği belli olunca listeye eklenmeli.
 - `identity` izni kurulumda değil, giriş düğmesine basınca istenir.
+- Özeti kimin hazırlayacağını kullanıcı seçer. Anahtarını önceden kurmuş olanda *Kendi anahtarım* seçili gelir; başka kimsede hazır seçim yoktur. Yedekteki ayarlar bu seçimi değiştirmez.
+- Üyelikle özet bütçeye ve istek sayısına yazılmaz; sınırını sunucu tutar. Önbellekte kendi anahtarınla hazırlanan özetle karışmaz.
+- Üyelik sayfası tek kullanımlık kodla açılır; oturum belirteci adrese girmez.
 - Yarım kalan ücretli istek kendiliğinden tekrarlanmaz; kart "belirsiz" der, kullanıcı yeniden ister.
 
 ## Kod haritası

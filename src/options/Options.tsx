@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { loadApiKey, saveApiKey } from '../background/settings-store';
+import { accountProblem } from '../core/account';
 import { isUsable, pairSupport, type PairSupport } from '../core/capabilities';
 import { toCsv } from '../core/csv';
 import type { MessageKey, Translate } from '../core/i18n';
@@ -12,9 +13,8 @@ import { parseHostRule } from '../core/url';
 import { downloadTranslator, translatorAvailability } from '../providers/chrome-ai';
 import { localSummaryStatus, type LocalSummaryStatus } from '../providers/chrome-summary';
 import type { ModelInfo } from '../providers/chat';
-import type { AccountState } from '../messages';
 import { send } from '../send';
-import { openShared, usePanelEvents, useSettings } from '../ui/hooks';
+import { openShared, useAccount, usePanelEvents, useSettings } from '../ui/hooks';
 import { Icon } from '../ui/Icon';
 
 interface SectionProps {
@@ -574,23 +574,17 @@ function PriceField({ model, price, pricingUrl, t, onSave }: Pick<SectionProps, 
   );
 }
 
-const ACCOUNT_ERRORS = ['offline', 'no_permission', 'cancelled', 'signed_out', 'plan_required', 'notebook_full', 'newer_format', 'server_down'] as const;
-
 function AccountSection({ settings, t, update }: SectionProps) {
-  const [account, setAccount] = useState<AccountState | null>(null);
+  const account = useAccount(true);
   const [busy, setBusy] = useState<'account_waiting' | 'account_syncing' | null>(null);
   const [problem, setProblem] = useState<MessageKey | null>(null);
-  const refresh = useCallback(async () => setAccount(await send<AccountState | null>({ type: 'account' })), []);
-  useEffect(() => void refresh(), [refresh]);
-  usePanelEvents((e) => e.event === 'account' && void refresh());
-  const run = async (type: 'sign-in' | 'sync-now' | 'sign-out' | 'delete-account', label: typeof busy = null) => {
+  const run = async (type: 'sign-in' | 'sync-now' | 'sign-out' | 'delete-account' | 'open-membership', label: typeof busy = null) => {
     setProblem(null);
     setBusy(label);
     try {
-      setAccount(await send<AccountState | null>({ type }));
+      await send({ type });
     } catch (error) {
-      const code = ACCOUNT_ERRORS.find((c) => error instanceof Error && c === error.message);
-      setProblem(code ? `account_err_${code}` : 'action_failed');
+      setProblem(accountProblem(error));
     }
     setBusy(null);
   };
@@ -607,15 +601,20 @@ function AccountSection({ settings, t, update }: SectionProps) {
       <Check label={t('account_context')} help={t('account_context_help')} checked={settings.syncContext} onChange={(syncContext) => void update({ syncContext })} />
       {account ? (
         <>
-          <p>{t('account_signed_in', { email: account.email })}</p>
+          <p>{t('account_signed_in', { email: account.email })}{account.plan && <><br />{t(`account_plan_${account.plan}`)}</>}</p>
+          {account.summariesLeft && <p className="hint">{t('member_left', account.summariesLeft)}</p>}
           <p className="hint">
             {account.syncedAt ? t('account_synced', { date: date(account.syncedAt) }) : t('account_never')}
             {account.paidUntil !== null && ` · ${t('account_paid_until', { date: date(account.paidUntil) })}`}
           </p>
           {account.skipped > 0 && <p className="warn">{t('account_skipped', { n: account.skipped })}</p>}
           <div className="inline">
-            {account.error === 'signed_out' || account.error === 'no_permission' ? signInButton
-              : <button type="button" className="secondary" disabled={busy !== null} onClick={() => void run('sync-now', 'account_syncing')}>{t('account_sync_now')}</button>}
+            {account.error === 'signed_out' || account.error === 'no_permission' ? signInButton : (
+              <>
+                <button type="button" className="secondary" disabled={busy !== null} onClick={() => void run('open-membership')}>{t(account.plan ? 'membership_page' : 'membership_get')}</button>
+                <button type="button" className="secondary" disabled={busy !== null} onClick={() => void run('sync-now', 'account_syncing')}>{t('account_sync_now')}</button>
+              </>
+            )}
             <button type="button" className="secondary" disabled={busy !== null} onClick={() => void run('sign-out')}>{t('account_sign_out')}</button>
             <button type="button" className="secondary" disabled={busy !== null} onClick={() => { if (confirm(t('account_delete_confirm'))) void run('delete-account'); }}>{t('account_delete')}</button>
           </div>
@@ -664,8 +663,8 @@ function Data({ settings, t, update }: SectionProps) {
     try {
       const result = await send<{ added: number; updated: number; settings: Settings | null }>({ type: 'import', json: await picked.text() });
       if (withSettings && result.settings) {
-        // Turning on a paid service or loosening its limits stays a decision made here, not in a file.
-        await update({ ...result.settings, online: settings.online });
+        // Turning on a paid service, choosing where articles go or loosening limits stays a decision made here, not in a file.
+        await update({ ...result.settings, online: settings.online, summarySource: settings.summarySource });
       }
       setMessage({ text: t('import_done', { added: result.added, updated: result.updated }), warn: false });
     } catch (error) {
