@@ -2,7 +2,7 @@
 
 Yürürlük: 25 Aralık 2026
 
-Satır, internette okurken kelime öğrenmeye yarayan bir Chrome eklentisidir. Geliştiricinin sunucusu yoktur. Geliştirici senden hiçbir veri almaz, toplamaz, satmaz.
+Satır, internette okurken kelime öğrenmeye yarayan bir Chrome eklentisidir. Giriş yapmadan kullanırsan geliştiriciye hiçbir veri gitmez. İsteğe bağlı hesap ve eşitlemeyi açarsan aşağıda yazan veriler geliştiricinin sunucusunda durur. Veriler satılmaz.
 
 ## Cihazında saklananlar
 
@@ -12,7 +12,9 @@ Satır, internette okurken kelime öğrenmeye yarayan bir Chrome eklentisidir. G
 - Ayarların, istek sayıların ve OpenRouter ile hazırlanan özetler
 - OpenRouter API anahtarın; yalnızca tarayıcı oturumu boyunca
 
-Bunlar eklentinin kendi alanında durur ve eşitlenmez. Kelimeleri tek tek silebilirsin; eklentiyi kaldırınca hepsi silinir.
+- Giriş yaptıysan e-posta adresin, sunucunun hesabına verdiği rastgele numara, üyelik bitiş tarihin ve oturum bilgin
+
+Bunlar eklentinin kendi alanında durur; giriş yapmadıkça eşitlenmez. Kelimeleri tek tek silebilirsin; eklentiyi kaldırınca bu cihazdakiler silinir.
 
 ## Hangi sayfalar okunur?
 
@@ -29,6 +31,15 @@ Varsayılan ayarlarla hiçbir şey gitmez. İsteğe bağlı özellikler:
 - Sayfanın adresi, başlığı ve notların gönderilmez.
 
 İstekler, sen aksini seçmedikçe verileri toplamayan sağlayıcılarla sınırlanır. OpenRouter'ın kendi politikası geçerlidir: https://openrouter.ai/privacy
+
+**Hesap ve eşitleme.** Ayarlardan Google ile giriş yaparsan:
+
+- Google'dan yalnızca hesap numaran ve e-posta adresin alınır; hesabını tanımak için sunucuda durur.
+- Kelimelerin, anlamları, notların ve tekrar tarihlerin sunucuya gider ve diğer cihazlarına iner.
+- Cümleler, sayfa adresleri, yazı başlıkları ve bağlam notları yalnızca "Cümleleri ve sayfa adreslerini de eşitle" seçeneğini açarsan gider. Seçim her cihazda ayrıdır ve kapalı gelir. Kapatınca bu cihazın gönderdikleri sunucudan çıkarılır; açık bıraktığın başka bir cihaz onları yeniden gönderebilir.
+- OpenRouter anahtarın ve ayarların gönderilmez.
+
+Defterin sunucuda şifreli durur. Şifrenin anahtarı da sunucuda olduğu için geliştirici teknik olarak defteri açabilir; bu uçtan uca şifreleme değildir. Sunucu Cloudflare üzerinde çalışır. Çıkış yapmak sunucudaki kopyayı silmez. Ayarlardaki **Hesabı ve sunucudaki verileri sil** düğmesi hesabını ve sunucudaki bütün kelimelerini siler; bu cihazdaki defterin kalır.
 
 **Chrome çevirisi.** Dil paketini indirirsen indirmeyi Chrome yapar. Çeviri cihazında çalışır.
 
@@ -48,13 +59,15 @@ https://github.com/ErgunKargun/line/issues
 
 Effective: 25 December 2026
 
-Satır is a Chrome extension for learning words while reading online. The developer runs no server and does not receive, collect or sell any of your data.
+Satır is a Chrome extension for learning words while reading online. If you do not sign in, the developer receives none of your data. If you turn on the optional account and sync, the data described below is kept on the developer's server. Data is never sold.
 
-**Stored on your device:** saved words, meanings, notes and review dates; the sentence around a word (can be turned off); the address and title of the page where you saved it; settings, request counts and summaries made with OpenRouter; your OpenRouter API key, for the browser session only. Nothing is synced. You can delete words one by one, and removing the extension deletes everything.
+**Stored on your device:** saved words, meanings, notes and review dates; the sentence around a word (can be turned off); the address and title of the page where you saved it; settings, request counts and summaries made with OpenRouter; your OpenRouter API key, for the browser session only; if you sign in, your email address, a random account number given by the server, plan end date and session. Nothing is synced unless you sign in. You can delete words one by one, and removing the extension deletes everything on this device.
 
 **Pages it reads:** only the tab where you click the Satır icon, or sites you allow with "Always on for this site". It does not read password or form fields, and it does not run on known mail, payment and account sites.
 
 **Sent elsewhere:** nothing by default. If you turn on OpenRouter and enter your own key, a word lookup sends the selected text, language codes and, if allowed, its sentence to `openrouter.ai`. An OpenRouter summary sends the article text shown to you beforehand. Page addresses, titles and notes are not sent. Unless you choose otherwise, requests are limited to providers that do not collect data. OpenRouter's own policy applies: https://openrouter.ai/privacy. If you download a Chrome language pack, Chrome downloads it and translation runs on your device. If you turn on local summaries, Chrome downloads its own model and summarizes on your device; the article is not sent anywhere and that summary is not stored.
+
+**Account and sync (optional):** if you sign in with Google, the server receives your Google account number and email address, used only to recognise your account. Your words, meanings, notes and review dates are sent to the server and to your other devices. Sentences, page addresses, article titles and context notes are sent only if you also turn on "Also sync sentences and page addresses", a separate choice on each device that is off by default. Turning it off removes what this device sent; another device where it is still on may send it again. Your OpenRouter key and settings are never sent. The notebook is stored encrypted, but the server holds the key, so the developer could technically open it; this is not end-to-end encryption. The server runs on Cloudflare. Signing out keeps the server copy; "Delete account and server data" in the settings deletes the account and every word on the server.
 
 **Limited use:** The use of information received from Google APIs will adhere to the [Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/policies), including the Limited Use requirements. Data is not used for advertising, creditworthiness or any purpose unrelated to the extension.
 

@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { settingsSchema } from './settings';
 
-export const BACKUP_FORMAT = 1;
+/** 2: an encounter synced without its page has an empty docKey. */
+export const BACKUP_FORMAT = 2;
 
 const text = z.string().max(4000);
 const id = z.string().min(1).max(100);
@@ -9,12 +10,12 @@ const time = z.number().int().nonnegative();
 const source = z.enum(['manual', 'glossary', 'dictionary', 'wordnet', 'chrome-translator', 'openrouter']);
 const lang = z.string().regex(/^[a-z]{2,3}$/);
 
-const word = z.object({
+export const word = z.object({
   id, key: text, sourceLang: lang, targetLang: lang, normalized: text.min(1), surface: text, lemma: text, note: z.string().max(20_000), difficult: z.boolean(),
   review: z.object({ step: z.number().int().min(0).max(6), dueAt: time.nullable(), lastAt: time.nullable(), reps: z.number().int().min(0), lapses: z.number().int().min(0) }),
   createdAt: time, updatedAt: time,
 });
-const sense = z.object({
+export const sense = z.object({
   id, wordId: id, senseKey: text, translation: text.nullable(), translationSource: source.nullable(),
   definitions: z.array(z.object({ lang, text, source })).max(12), partOfSpeech: text.nullable(), domain: text.nullable(),
   alternatives: z.array(z.object({ translation: text, cue: text })).max(12), metaSource: source.nullable(), createdAt: time, updatedAt: time,
@@ -23,19 +24,19 @@ const errorCode = z.enum([
   'no_key', 'no_model', 'no_permission', 'offline', 'timeout', 'cancelled', 'unauthorized', 'credits', 'rate_limited',
   'no_endpoint', 'invalid_schema', 'provider_down', 'budget', 'quota', 'interrupted',
 ]);
-const encounter = z.object({
+export const encounter = z.object({
   id, wordId: id, senseId: id.nullable(), senseStatus: z.enum(['matched', 'general', 'ambiguous', 'chosen', 'unresolved']),
-  docKey: z.string().max(4000).regex(/^https?:\/\//), docTitle: text, host: z.string().max(260), surface: text, contextKey: text, sentence: text.nullable(),
+  docKey: z.string().max(4000).regex(/^(https?:\/\/|$)/), docTitle: text, host: z.string().max(260), surface: text, contextKey: text, sentence: text.nullable(),
   quote: z.object({ prefix: text, exact: text, suffix: text }).nullable(),
   contextNote: z.object({ text, source }).nullable(), surfaceTranslation: text.nullable(), selectionCount: z.number().int().min(1),
   enrichment: z.object({ state: z.enum(['pending', 'sent', 'done', 'partial', 'uncertain', 'failed']), error: errorCode.nullable(), attemptId: z.string().nullable() }),
   createdAt: time, lastAt: time,
 });
-const review = z.object({ id, wordId: id, grade: z.enum(['again', 'hard', 'good']), at: time });
+export const review = z.object({ id, wordId: id, grade: z.enum(['again', 'hard', 'good']), at: time });
 
 export const backupSchema = z.object({
   app: z.literal('satir'),
-  format: z.literal(BACKUP_FORMAT),
+  format: z.union([z.literal(1), z.literal(BACKUP_FORMAT)]),
   exportedAt: z.string(),
   settings: settingsSchema.optional(),
   words: z.array(word).max(200_000),

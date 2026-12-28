@@ -331,7 +331,7 @@ describe('editing, undo and moving data', () => {
     const good = await store.exportAll();
     expect(parseBackup('{')).toMatchObject({ problem: 'not_json' });
     expect(parseBackup('{"app":"x","format":1}')).toMatchObject({ problem: 'not_satir' });
-    expect(parseBackup(JSON.stringify({ ...good, format: 2 }))).toMatchObject({ problem: 'newer_format' });
+    expect(parseBackup(JSON.stringify({ ...good, format: 3 }))).toMatchObject({ problem: 'newer_format' });
     expect(parseBackup(JSON.stringify({ ...good, senses: [] }))).toMatchObject({ problem: 'invalid' });
     const script = { ...good, encounters: good.encounters.map((e) => ({ ...e, docKey: 'javascript:alert(1)' })) };
     expect(parseBackup(JSON.stringify(script))).toMatchObject({ problem: 'invalid' });

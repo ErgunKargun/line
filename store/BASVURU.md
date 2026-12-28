@@ -33,7 +33,7 @@ Paneldeki alanlara sırayla kopyala. Panel: https://chrome.google.com/webstore/d
 > • Chrome'un yerel modeliyle bilgisayarında özet (isteğe bağlı; uygun bilgisayar ister, Türkçe yazıları desteklemez)
 > • JSON yedeği ve CSV dışa aktarma
 >
-> Hesap açmazsın. Defterin yalnızca senin cihazında durur. Satır sadece simgesine bastığın sekmede veya izin verdiğin sitelerde çalışır.
+> Hesap gerekmez; defterin senin cihazında durur. İstersen Google ile giriş yapıp cihazların arasında eşitlersin (ücretli üyelik). Satır sadece simgesine bastığın sekmede veya izin verdiğin sitelerde çalışır.
 >
 > OpenRouter özellikleri kapalı gelir. Açarsan kendi anahtarını girersin ve kullanım ücretini OpenRouter'a sen ödersin.
 >
@@ -54,7 +54,7 @@ Paneldeki alanlara sırayla kopyala. Panel: https://chrome.google.com/webstore/d
 > • Summary on your own computer with Chrome's local model (optional; needs a suitable computer, no Turkish articles)
 > • JSON backup and CSV export
 >
-> No account. Your notebook stays on your device. Satır runs only in the tab where you click its icon, or on sites you allow.
+> No account needed; your notebook stays on your device. You can sign in with Google to sync it between devices (paid plan). Satır runs only in the tab where you click its icon, or on sites you allow.
 >
 > OpenRouter features are off by default. If you turn them on, you enter your own key and pay OpenRouter for usage.
 >
@@ -87,15 +87,17 @@ Paneldeki alanlara sırayla kopyala. Panel: https://chrome.google.com/webstore/d
 | storage | Keeps the user's settings on the device and the optional API key for the browser session. |
 | sidePanel | Shows the word list, notebook, review and summary next to the page. |
 | contextMenus | Adds a menu item for saving the selected text. |
-| Host permissions (optional) | No site access is granted at install. A site is requested only when the user chooses "Always on for this site". openrouter.ai is requested only when the user turns on the optional online features. |
+| identity (optional) | Requested only when the user presses "Sign in with Google". Opens the sign-in window for the optional sync account. |
+| Host permissions (optional) | No site access is granted at install. A site is requested only when the user chooses "Always on for this site". openrouter.ai is requested only when the user turns on the optional online features. The sync server is requested only when the user signs in. |
 
 **Remote code:** No, I am not using remote code. (Eklenti yalnızca veri yanıtı alır; dışarıdan kod çalıştırmaz.)
 
 **Data usage.** Şunları işaretle:
 
 - **Website content:** seçilen metin ve cümle saklanır; kullanıcı açarsa OpenRouter'a gider
-- **Web history:** kelimenin kaydedildiği sayfanın adresi ve başlığı yalnızca cihazda saklanır
-- **Authentication information:** kullanıcının kendi OpenRouter anahtarı
+- **Web history:** kelimenin kaydedildiği sayfanın adresi ve başlığı cihazda saklanır; kullanıcı ayrıca seçerse eşitlenir
+- **Personally identifiable information:** giriş yapan kullanıcının e-posta adresi
+- **Authentication information:** kullanıcının kendi OpenRouter anahtarı ve hesap oturumu
 
 Alttaki üç beyanı (veri satmama, amaç dışı kullanmama, kredi için kullanmama) işaretle; üçü de doğru.
 
@@ -107,7 +109,7 @@ Alttaki üç beyanı (veri satmama, amaç dışı kullanmama, kredi için kullan
 
 ## İnceleme notu (Test instructions)
 
-> No account is needed. Open any English article, click the Satır toolbar icon, then double-click a word. A card with its Turkish meaning appears and the word is listed in the side panel. OpenRouter features are optional, off by default and need the tester's own key.
+> No account is needed. Open any English article, click the Satır toolbar icon, then double-click a word. A card with its Turkish meaning appears and the word is listed in the side panel. OpenRouter features are optional, off by default and need the tester's own key. Sign-in and sync are optional and off by default.
 
 ## Yeni sürüm yayınlamak
 

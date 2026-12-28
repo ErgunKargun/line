@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
 import { defineConfig } from 'wxt';
+import { SERVER } from './src/core/server';
 
 export default defineConfig({
   modules: ['@wxt-dev/module-react'],
@@ -19,12 +20,14 @@ export default defineConfig({
     default_locale: 'tr',
     minimum_chrome_version: '138',
     permissions: ['activeTab', 'scripting', 'storage', 'sidePanel', 'contextMenus'],
+    // Asked for when the user signs in.
+    optional_permissions: ['identity'],
     optional_host_permissions: ['https://*/*', 'http://*/*'],
     action: { default_title: '__MSG_actionTitle__' },
-    // connect-src pins secret-bearing requests to one origin.
+    // connect-src pins secret-bearing requests to these origins.
     content_security_policy: {
       extension_pages:
-        "script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'self' https://openrouter.ai",
+        `script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'self' https://openrouter.ai ${SERVER}`,
     },
     commands: {
       _execute_action: { suggested_key: { default: 'Alt+Shift+S' } },

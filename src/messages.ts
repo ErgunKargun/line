@@ -35,6 +35,7 @@ export const readerRequest = z.discriminatedUnion('type', [
   z.object({ type: z.literal('retry'), encounterId: id, liveSentence }),
   z.object({ type: z.literal('cancel'), encounterId: id }),
   z.object({ type: z.literal('open-panel') }),
+  z.object({ type: z.literal('still-reading') }),
 ]);
 export type ReaderRequest = z.infer<typeof readerRequest>;
 
@@ -54,6 +55,7 @@ export const panelRequest = z.discriminatedUnion('type', [
   z.object({ type: z.literal('load-models') }),
   z.object({ type: z.literal('summarize'), tabId: z.number().int(), scope: z.enum(['article', 'selection']), contentHash: z.string().max(64) }),
   z.object({ type: z.literal('cancel-summary') }),
+  z.object({ type: z.enum(['account', 'sign-in', 'sync-now', 'sign-out', 'delete-account']) }),
 ]);
 export type PanelRequest = z.infer<typeof panelRequest>;
 
@@ -101,7 +103,16 @@ export interface ExtractReply {
 }
 
 /** Background → extension pages. */
-export type PanelEvent = { event: 'words'; wordId: string | null } | { event: 'tab'; tabId: number } | { event: 'summary'; progress: { done: number; total: number } };
+export type PanelEvent = { event: 'account' } | { event: 'words'; wordId: string | null } | { event: 'tab'; tabId: number } | { event: 'summary'; progress: { done: number; total: number } };
+
+/** The signed-in account without its session token. */
+export interface AccountState {
+  email: string;
+  paidUntil: number | null;
+  syncedAt: number | null;
+  skipped: number;
+  error: 'offline' | 'no_permission' | 'cancelled' | 'signed_out' | 'plan_required' | 'notebook_full' | 'newer_format' | 'server_down' | null;
+}
 
 export interface TabState {
   status: 'active' | 'inactive' | 'blocked' | 'sensitive' | 'unsupported';

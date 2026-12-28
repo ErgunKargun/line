@@ -14,7 +14,7 @@ export function NotebookView(props: ViewProps) {
   const [now] = useNow();
   const deferred = useDeferredValue(filters);
   const langs = useMemo(() => [...new Set(entries.map((e) => e.word.sourceLang))].sort(), [entries]);
-  const hosts = useMemo(() => [...new Set(entries.flatMap((e) => e.encounters.map((x) => x.host)))].sort(), [entries]);
+  const hosts = useMemo(() => [...new Set(entries.flatMap((e) => e.encounters.map((x) => x.host).filter(Boolean)))].sort(), [entries]);
   const found = useMemo(() => filterEntries(entries, deferred, now), [entries, deferred, now]);
   const change = (patch: Partial<Filters>) => {
     setFilters((f) => ({ ...f, ...patch }));

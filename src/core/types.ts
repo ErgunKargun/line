@@ -84,6 +84,7 @@ export interface Encounter {
   wordId: string;
   senseId: string | null;
   senseStatus: SenseStatus;
+  /** Address of the page; empty when the record came from another device that keeps pages to itself. */
   docKey: string;
   docTitle: string;
   host: string;

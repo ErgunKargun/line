@@ -30,6 +30,8 @@ export const settingsSchema = z.object({
   siteDirections: z.record(z.string(), z.object({ sourceLang: lang, targetLang: lang })).default({}),
   /** Chrome's on-device summary; off until the user turns it on. */
   localSummary: z.boolean().default(false),
+  /** Lets sentences and page addresses leave with the synced words. */
+  syncContext: z.boolean().default(false),
   online: z
     .object({
       enabled: z.boolean().default(false),
