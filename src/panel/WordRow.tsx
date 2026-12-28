@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { savedCard } from '../cards/card';
+import { otherMeaning, savedCard } from '../cards/card';
 import type { CardModel, Direction, Encounter } from '../core/types';
 import { learningStatus } from '../core/srs';
 import type { ScrollResult } from '../messages';
@@ -8,6 +8,7 @@ import { renderCard } from '../ui/card';
 import { Icon } from '../ui/Icon';
 import type { NotebookEntry } from '../db/store';
 import type { ViewProps } from './ArticleView';
+import { leadOf } from './lead';
 
 type Props = Omit<ViewProps, 'entries'> & { entry: NotebookEntry; scope: 'article' | 'notebook' };
 
@@ -55,7 +56,7 @@ export function WordRow({ entry, scope, settings, t, active, docKey, setUndo }: 
   const inPage = main !== null && main.docKey === docKey;
   const definition = card.learningDefinition ?? card.sourceExplanation;
   const openQuestion = card.fromOtherContext || card.senseStatus === 'ambiguous';
-  const other = openQuestion ? card.options[0]?.translation : undefined;
+  const other = openQuestion && card.translation ? otherMeaning(card.translation.text, card.options.map((o) => o.translation)) : null;
   return (
     <li ref={row} className="row" data-word={word.id}>
       <button
@@ -71,7 +72,7 @@ export function WordRow({ entry, scope, settings, t, active, docKey, setUndo }: 
           {card.translation ? <span className="translation" lang={word.targetLang}>{card.surfaceTranslation ? `${card.translation.text} · ${card.surfaceTranslation}` : card.translation.text}</span>
             : word.sourceLang !== word.targetLang && <span className="missing">{card.enrichment.state === 'sent' || card.enrichment.state === 'pending' ? t('loading') : t('no_translation')}</span>}
           {other ? <span className="other" lang={word.targetLang}> / {other}</span>
-            : openQuestion && <span className="other"> · {t(card.fromOtherContext ? 'not_confirmed' : 'ambiguous')}</span>}
+            : openQuestion && !card.options.length && <span className="other"> · {t(card.fromOtherContext ? 'not_confirmed' : 'ambiguous')}</span>}
         </span>
       </button>
       <button type="button" className="row-more" aria-expanded={open} aria-label={t('details_for', { word: word.surface })} onClick={() => setOpen(!open)}>
@@ -117,12 +118,13 @@ export function WordRow({ entry, scope, settings, t, active, docKey, setUndo }: 
 
 const meaningOf = (entry: NotebookEntry, enc: Encounter): string => entry.senses.find((s) => s.id === enc.senseId)?.translation ?? '';
 
-/** What follows the word in its sentence, so the row reads on from the word. */
+/** What follows the word in its sentence, so the row reads on from the word. A closing word shows what led to it. */
 function RestOfSentence({ enc, lang, fallback }: { enc: Encounter; lang: string; fallback: string }) {
   if (!enc.sentence) return fallback && <span> · {fallback}</span>;
   const i = enc.sentence.indexOf(enc.surface);
   const rest = i < 0 ? '' : enc.sentence.slice(i + enc.surface.length);
-  return /\p{L}/u.test(rest) && <span lang={lang}>{rest}</span>;
+  if (/\p{L}/u.test(rest)) return <span lang={lang}>{rest}</span>;
+  return i > 0 && <span lang={lang}> {leadOf(enc.sentence.slice(0, i))}</span>;
 }
 
 function Sentence({ enc, lang, fallback }: { enc: Encounter; lang: string; fallback: string }) {
@@ -180,7 +182,7 @@ function MeaningEditor({ card, encounterId, definitionLang, t, act }: EditProps 
   };
   return (
     <details>
-      <summary>{t('edit')}: {t('meaning')}</summary>
+      <summary>{t('edit')}: {t('meaning')}<Icon name="down" /></summary>
       <form className="edit" onSubmit={(e) => { e.preventDefault(); submit(); }}>
         {card.sourceLang !== card.targetLang && (
           <label>{t('translation')}<input value={translation} lang={card.targetLang} maxLength={400} onChange={(e) => setTranslation(e.target.value)} /></label>

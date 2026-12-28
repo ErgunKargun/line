@@ -18,9 +18,9 @@ button.secondary { border-color: var(--rule); }
 button.secondary:hover:not(:disabled) { border-color: var(--muted); }
 button.square { width: 36px; padding: 0; color: var(--muted); }
 button.square:hover:not(:disabled) { color: var(--ink); }
-button.link { display: inline; min-height: 24px; padding: 0; color: var(--accent); }
+button.link { display: inline; min-height: 24px; padding: 0; }
 button.link:hover:not(:disabled) { background: none; }
-button.link, a { color: var(--accent); text-decoration: underline 1px; text-underline-offset: 3px; border-radius: 3px; }
+button.link, a { color: var(--ink); text-decoration: underline 1px var(--muted); text-underline-offset: 3px; border-radius: 3px; }
 button.link:hover, a:hover { text-decoration-thickness: 2px; }
 input:not([type=checkbox], [type=file]), select, textarea { width: 100%; min-width: 0; min-height: 38px; padding: 6px 10px; background: var(--paper); border: 1px solid var(--muted); border-radius: 8px; caret-color: var(--accent); }
 textarea { resize: vertical; line-height: 1.45; }
@@ -29,7 +29,8 @@ textarea { resize: vertical; line-height: 1.45; }
 input[type=checkbox] { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); flex: none; cursor: pointer; }
 input[type=checkbox]:disabled { cursor: default; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-summary { cursor: pointer; border-radius: 6px; }
+summary { display: flex; align-items: center; gap: 4px; cursor: pointer; border-radius: 6px; list-style: none; }
+details[open] > summary .icon { transform: rotate(180deg); }
 ruby { ruby-position: under; ruby-align: start; }
 rt { color: var(--accent); font-weight: 600; }
 mark, .sample ruby { background: none; color: inherit; font-weight: 700; text-decoration: underline 2px var(--accent); text-underline-offset: 4px; }
@@ -62,13 +63,14 @@ main > .note { padding: 16px 18px 0; font-size: 15px; }
 .row .under { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 .row .translation { font-weight: 550; }
 .row .other, .row .missing { color: var(--muted); }
+.row .other { white-space: nowrap; }
 .row-more { width: 36px; padding: 0; margin-right: 4px; color: var(--muted); }
 .row-more[aria-expanded=true] .icon { transform: rotate(180deg); }
 .row > .warn, .details { grid-column: 1 / -1; padding: 0 14px 10px 12px; }
-.details { display: grid; gap: 14px; padding-top: 2px; padding-bottom: 14px; }
+.details { display: grid; gap: 12px; padding-top: 2px; padding-bottom: 14px; }
 .details > *, .edit > * { min-width: 0; }
 .details .card { color: inherit; }
-.details summary { width: max-content; max-width: 100%; color: var(--muted); font-size: 13px; }
+.details summary { width: max-content; max-width: 100%; padding: 4px 0; color: var(--muted); font-size: 13px; }
 .last { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .last button { flex: none; background: var(--paper); }
 .sources { display: grid; gap: 10px; margin-top: 4px; }
@@ -88,16 +90,15 @@ main > .note { padding: 16px 18px 0; font-size: 15px; }
 .search { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 12px 14px 8px 18px; }
 .search > .icon { position: absolute; left: 30px; top: 24px; color: var(--muted); }
 .search > input { flex: 1 0 100%; margin-left: -4px; padding-left: 38px !important; min-height: 40px !important; background: var(--quiet) !important; border-color: transparent !important; border-radius: 10px !important; }
-.search summary { display: flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 6px; color: var(--muted); font-size: 13px; list-style: none; }
+.search summary { min-height: 32px; padding: 0 6px; color: var(--muted); font-size: 13px; }
 .search summary:hover { color: var(--ink); }
 .search details { display: contents; }
-.search details[open] summary .icon { transform: rotate(180deg); }
 .search details::details-content { flex: 1 0 100%; }
 .filters { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 2px 0 8px; }
 .filters label { min-width: 0; }
 .count { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .more { margin: 14px 18px; }
-.empty, .activation { display: grid; gap: 10px; justify-items: start; padding: 28px 20px; }
+.empty, .activation { display: grid; gap: 10px; justify-items: start; padding: 26px 18px; }
 .empty h2, .activation h2, .review h2, .summary h2 { font-size: 23px; }
 .empty .actions, .activation .actions { padding: 6px 0; }
 .sample { margin-bottom: 14px; font-size: 18px; line-height: 1.5; }
@@ -109,7 +110,7 @@ main > .note { padding: 16px 18px 0; font-size: 15px; }
 .undo button:hover:not(:disabled) { background: none; text-decoration-thickness: 2px; }
 .undo button:focus-visible { outline-color: var(--paper); outline-offset: -2px; }
 
-.review, .summary { display: grid; gap: 16px; padding: 24px 20px; }
+.review, .summary { display: grid; gap: 16px; padding: 24px 18px; }
 .review > button, .review .only > button, .summary button { justify-self: start; }
 .review .ask { color: var(--muted); font-size: 14px; font-weight: 500; line-height: 1.4; letter-spacing: 0; }
 .review .ask:focus, .review .question:focus { outline: none; }
@@ -132,7 +133,7 @@ main > .note { padding: 16px 18px 0; font-size: 15px; }
 .review .grades { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .review .grades button { display: block; padding: 9px 2px 8px; border-color: var(--rule); font-weight: 600; line-height: 1.25; }
 .review .grades button:hover:not(:disabled) { border-color: var(--accent); background: var(--accentSoft); }
-.review .grades small { display: block; font-size: 13px; font-weight: 500; color: var(--accent); }
+.review .grades small { display: block; font-size: 13px; font-weight: 500; color: var(--muted); }
 .summary h2 { font-size: 20px; }
 .summary .lead, .summary .idea { font-size: 18px; line-height: 1.42; }
 .summary .idea { margin-top: 6px; color: var(--accent); font-weight: 600; }
@@ -149,6 +150,7 @@ main > .note { padding: 16px 18px 0; font-size: 15px; }
 .settings-page { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100vh; }
 .settings-page nav { position: sticky; top: 0; align-self: start; height: 100vh; padding: 26px 12px; overflow-y: auto; background: var(--quiet); }
 .settings-page nav .logo { padding: 0 12px 18px; }
+.settings-page nav .logo small { color: var(--muted); }
 .settings-page nav p { padding: 18px 12px 4px; color: var(--muted); font-size: 13px; }
 .settings-page nav a { display: block; padding: 8px 12px; border-radius: 8px; color: var(--ink); text-decoration: none; line-height: 1.3; transition: background-color .15s ease-out; }
 .settings-page nav a:hover { background: color-mix(in srgb, var(--paper) 60%, transparent); }
@@ -157,6 +159,7 @@ main > .note { padding: 16px 18px 0; font-size: 15px; }
 .settings-page section { scroll-margin-top: 120px; }
 .settings-page section:not([hidden]) { display: grid; gap: 16px; }
 .settings-page h2 { font-size: 26px; }
+.settings-page section > :has(> h3) { margin-top: 18px; }
 .settings-page h3 { font-size: 15px; font-weight: 600; color: var(--ink); }
 .settings-page .field, .settings-page .choice:not(.in-list) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 260px); gap: 2px 24px; align-items: center; padding-top: 14px; border-top: 1px solid var(--rule); }
 .settings-page .field > :nth-child(2) { grid-area: 1 / 2 / span 2; }
@@ -198,4 +201,7 @@ main > .note { padding: 16px 18px 0; font-size: 15px; }
   .settings-page .field { grid-template-columns: minmax(0, 1fr); gap: 5px; }
   .settings-page .field > :nth-child(2) { grid-area: auto; }
 }
+/* The meaning settles under its word when the answer is shown. */
+.review rt > span { display: inline-block; animation: settle .22s cubic-bezier(.2, .8, .2, 1); }
+@keyframes settle { from { opacity: 0; translate: 0 -7px; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }

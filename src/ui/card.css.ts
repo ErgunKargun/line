@@ -19,29 +19,26 @@ ${iconCss}
 .card .status{margin-top:8px;font-size:13.5px;color:var(--muted)}
 .card .status.warn{color:var(--warn)}
 .card .options{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.card .options>*{display:inline-flex;align-items:baseline;gap:5px;max-width:100%;min-height:32px;padding:5px 12px;border:1px solid var(--rule);border-radius:16px;font-size:14px;line-height:20px;text-align:left}
-.card .options>.on{color:var(--accent);background:var(--accentSoft);border-color:var(--accent);font-weight:600}
-.card .options>button{flex-wrap:wrap;justify-content:flex-start;row-gap:0}
 .card .options small{color:var(--muted);font-size:12.5px;line-height:1.4}
-.card .foot{display:flex;align-items:center;gap:0;min-height:44px;margin:12px -16px 0;padding:4px 8px 4px 16px;border-top:1px solid var(--rule)}
+.card .foot{position:sticky;bottom:0;z-index:1;background:var(--paper);border-radius:0 0 13px 13px;display:flex;align-items:center;gap:0;min-height:44px;margin:12px -16px 0;padding:4px 8px 4px 16px;border-top:1px solid var(--rule)}
 .card .state{flex:1 1 auto;min-width:0;margin-right:6px;color:var(--muted);font-size:12.5px;line-height:1.35}
 .card .state>span{display:flex;align-items:center;gap:5px;color:var(--ink);font-size:13.5px}
 .card .state .icon{color:var(--accent)}
 .card button{display:inline-flex;align-items:center;justify-content:center;flex:none;font:inherit;font-size:14px;min-height:36px;padding:0 9px;color:var(--ink);background:none;border:0;border-radius:8px;cursor:pointer}
 .card button:hover{background:var(--quiet)}
-.card .options>button{font-size:14px;border:1px solid var(--rule)}
+.card .options>button{flex-wrap:wrap;align-items:baseline;justify-content:flex-start;gap:0 5px;max-width:100%;min-height:32px;padding:5px 12px;border:1px solid var(--rule);border-radius:16px;line-height:20px;text-align:left}
 .card .options>button:hover{background:var(--accentSoft);border-color:var(--accent)}
 .card button.primary{padding:0 14px;background:var(--accent);color:var(--onAccent);font-weight:600}
 .card button.primary:hover{background:var(--accent);box-shadow:inset 0 0 0 100px rgb(0 0 0/.12)}
 .card button.square{width:34px;padding:0}
 .card button[aria-pressed=true]{color:var(--accent);background:var(--accentSoft)}.card button[aria-pressed=true] path{fill:currentColor}
 .card button[aria-expanded=true] .icon{transform:rotate(180deg)}
-.card button.link{min-height:28px;padding:0;color:var(--accent);font-size:inherit;text-align:left;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
+.card button.link{min-height:28px;padding:0;font-size:inherit;text-align:left;text-decoration:underline 1px var(--muted);text-underline-offset:3px;overflow-wrap:anywhere}
 .card button.link:hover{background:none;text-decoration-thickness:2px}
 .card .phrase{display:flex;margin-top:6px;font-weight:600}
 .card :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .card h3,.card summary{margin:0;color:var(--muted);font-size:13px;font-weight:500;line-height:1.4}
-.card summary{width:max-content;max-width:100%;cursor:pointer}
+.card summary{width:max-content;max-width:100%;padding:3px 0}
 .card .part{margin-top:12px}
 .card .part ul{margin-top:4px;padding-left:16px;font-size:14px}
 .card .part li+li{margin-top:3px}

@@ -68,7 +68,8 @@ export function renderCard(card: CardModel, o: CardOptions): HTMLElement {
   const word = el('strong', '', card.surface);
   word.lang = card.sourceLang;
   const about = [inHead ? card.partOfSpeech : null, card.domain].filter(Boolean).join(' · ');
-  if (!o.embedded || about) root.append(el('p', 'head', !o.embedded && word, !o.embedded && ' ', about));
+  const head = el('p', 'head', !o.embedded && word, !o.embedded && ' ', about);
+  if (!o.embedded || about) root.append(head);
 
   const list = fieldList(card, o, visible, inHead);
   if (list.childElementCount) root.append(list);
@@ -154,6 +155,12 @@ export function renderCard(card: CardModel, o: CardOptions): HTMLElement {
     const more = iconButton('down', t('more_options'), () => {
       drawer.hidden = !drawer.hidden;
       more.setAttribute('aria-expanded', String(!drawer.hidden));
+      const view = root.parentElement;
+      if (drawer.hidden || !view) return;
+      // Where the card cannot grow, show the first opened part. Scrolling further would cut the meaning in half.
+      const hiddenBelow = parts[0]!.getBoundingClientRect().bottom - view.getBoundingClientRect().bottom;
+      const room = foot.getBoundingClientRect().top - head.getBoundingClientRect().bottom;
+      view.scrollTop += Math.max(0, Math.min(hiddenBelow, room));
     });
     more.setAttribute('aria-expanded', 'false');
     foot.append(more);
@@ -173,7 +180,7 @@ function fieldList(card: CardModel, o: CardOptions, visible: readonly CardField[
     if (lang) dd.lang = lang;
     list.append(el('div', className, el('dt', '', label), dd));
   };
-  const inflected = card.surfaceTranslation !== null && card.lemma.toLocaleLowerCase(card.sourceLang) !== card.surface.toLocaleLowerCase(card.sourceLang);
+  const inflected = Boolean(card.surfaceTranslation) && card.lemma.toLocaleLowerCase(card.sourceLang) !== card.surface.toLocaleLowerCase(card.sourceLang);
   const show: Record<CardField, () => void> = {
     partOfSpeech: () => {
       if (!posInHead && card.partOfSpeech) row(t('field_partOfSpeech'), card.partOfSpeech, 'en', 'side');
@@ -206,7 +213,7 @@ function fieldList(card: CardModel, o: CardOptions, visible: readonly CardField[
 }
 
 const part = (title: string, content: HTMLElement, fold = false): HTMLElement =>
-  fold ? el('details', 'part', el('summary', '', title), content) : el('section', 'part', el('h3', '', title), content);
+  fold ? el('details', 'part', el('summary', '', title, icon('down')), content) : el('section', 'part', el('h3', '', title), content);
 
 const definitionList = (definitions: readonly Definition[]): HTMLElement => el('ul', '', ...definitions.map((d) => {
   const li = el('li', '', d.text);
@@ -217,17 +224,12 @@ const definitionList = (definitions: readonly Definition[]): HTMLElement => el('
 /** A definition used as a cue is too long for the card; there it becomes the tooltip. */
 const SHORT_CUE = 24;
 
-/** The current meaning and the ones it can be changed to. */
+/** The meanings this one can be changed to. */
 function optionChips(card: CardModel, { t, actions, embedded }: CardOptions): HTMLElement | null {
   if (!card.options.length || !actions.choose || !card.encounterId) return null;
   const list = el('div', 'options');
   list.setAttribute('role', 'group');
   list.setAttribute('aria-label', t('other_meanings'));
-  if (card.translation) {
-    const current = el('span', 'on', card.translation.text);
-    current.setAttribute('aria-current', 'true');
-    list.append(current);
-  }
   for (const option of card.options.slice(0, 5)) {
     const fits = embedded || option.cue.length <= SHORT_CUE;
     const cue = [fits && option.cue, option.origin === 'notebook' && t('origin_notebook')].filter(Boolean).join(' · ');
@@ -259,7 +261,7 @@ function directionPicker(card: CardModel, o: CardOptions): HTMLElement {
   };
   const from = select(card.sourceLang, t('source_language'));
   const to = select(card.targetLang, t('target_language'));
-  const form = el('form', '', from, '→', to, button(t('direction_apply'), () => o.actions.redirect!({ sourceLang: from.value, targetLang: to.value })));
+  const form = el('form', '', from, icon('right'), to, button(t('direction_apply'), () => o.actions.redirect!({ sourceLang: from.value, targetLang: to.value })));
   form.addEventListener('submit', (event) => event.preventDefault());
   form.setAttribute('aria-label', t('direction'));
   const { flipped } = card;

@@ -5,6 +5,7 @@ import type { Grade } from '../core/types';
 import { send } from '../send';
 import { useNow } from '../ui/hooks';
 import type { ViewProps } from './ArticleView';
+import { leadOf } from './lead';
 
 const GRADES: readonly Grade[] = ['again', 'hard', 'good'];
 
@@ -72,7 +73,7 @@ function Waiting({ questions }: { questions: readonly Question[] }) {
         // A word near the end of its sentence is shown by what comes before it.
         return (
           <li key={q.wordId} lang={q.promptLang}>
-            {q.kind !== 'blank' ? q.prompt : after.length < 20 ? <>…{before.split(' ').slice(-4).join(' ')}<Gap />{after}</> : <><Gap />{after}</>}
+            {q.kind !== 'blank' ? q.prompt : after.length < 20 ? <>{leadOf(before)} <Gap />{after}</> : <><Gap />{after}</>}
           </li>
         );
       })}
@@ -107,7 +108,7 @@ function QuestionView({ question: q, progress, entry, t, onGrade }: Pick<ViewPro
     await onGrade(g).catch(() => { setBusy(false); setFailed(true); });
   };
   const under = q.translation && q.translation.text.length <= FITS_UNDER ? q.translation : null;
-  const solution = <ruby><strong lang={q.answerLang}>{q.answer}</strong>{under && <rt lang={under.lang}>{under.text}</rt>}</ruby>;
+  const solution = <ruby><strong lang={q.answerLang}>{q.answer}</strong>{under && <rt lang={under.lang}><span>{under.text}</span></rt>}</ruby>;
   const hint = (h: (typeof list)[number]) => <p key={h.label} className="hint-text"><span className="hint">{h.label}</span><span lang={h.lang}>{h.text}</span></p>;
   return (
     <>

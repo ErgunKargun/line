@@ -63,6 +63,7 @@ for (const theme of ['light', 'dark'] as const) {
       await panel.getByRole('button', { name: 'Bu yazıyı tekrar et' }).click();
       await panel.getByRole('button', { name: 'Tanım ipucu' }).click();
       await panel.getByRole('button', { name: 'Cevabı göster' }).click();
+      await panel.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
       await panel.screenshot({ path: `${out}/review1-${theme}-${width}.png` });
       await fits();
       await panel.close();

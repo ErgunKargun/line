@@ -463,6 +463,27 @@ test('interface switches completely to English', async ({ satir }) => {
   await expect.poll(() => satir.cardText(page)).toContain('Undo');
 });
 
+test('more options open inside the card, without covering the word', async ({ satir }) => {
+  const page = await satir.open('/');
+  await page.setViewportSize({ width: 1000, height: 620 });
+  const word = await pointOf(page, '#lead', 'jitter');
+  await doubleClick(page, '#lead', 'jitter');
+  await expect.poll(() => satir.cardText(page)).toContain('Geri al');
+  const before = (await satir.card(page))!.rect;
+  await satir.clickCard(page, 'Diğer seçenekler');
+  await expect.poll(async () => (await satir.card(page))!.rect.height).toBeGreaterThan(before.height);
+  const { rect, controls } = (await satir.card(page))!;
+  expect(rect.y).toBe(before.y);
+  expect(rect.y).toBeGreaterThan(word.y);
+  expect(rect.y + rect.height).toBeLessThanOrEqual(620);
+  // The actions stay in reach while the opened part scrolls.
+  const undo = controls.find((c) => c.text === 'Geri al')!;
+  expect(undo.y).toBeGreaterThan(rect.y);
+  expect(undo.y).toBeLessThan(rect.y + rect.height);
+  await satir.clickCard(page, 'TR → EN yap');
+  await expect.poll(async () => (await satir.words()).map((w) => w.sourceLang)).toContain('tr');
+});
+
 test('settings: every section has an address, a menu entry and can be found by the browser', async ({ satir }) => {
   const options = await satir.options('reading');
   const open = options.locator('main section:visible');

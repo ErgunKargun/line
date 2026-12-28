@@ -52,6 +52,7 @@ test('reading, notebook and review', async ({ satir }) => {
   await panel.getByRole('button', { name: 'Bu yazıyı tekrar et' }).click();
   await panel.getByRole('button', { name: 'Tanım ipucu' }).click();
   await panel.getByRole('button', { name: 'Cevabı göster' }).click();
+  await panel.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
   await compose(page, panel, '3-tekrar');
 });
 

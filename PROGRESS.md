@@ -2,7 +2,7 @@
 
 Yeni oturum buradan başlar. Son güncelleme: 28 Aralık 2026.
 
-**İlk eksik adım:** eşitlemeyi yayındaki sunucuyla iki cihazda denemek (not yazma, düzenleme, silme, kaldırıp yeniden kurma). Gerçek Google hesabıyla giriş, üyelik ve ilk eşitleme çalıştı. Sıradaki iş arayüz tasarımını yenilemek. Sonraki: mağaza başvurusu (`store/BASVURU.md`). Ondan önce README'deki "Elle doğrulanacaklar" listesi gerçek Chrome'da denenmeli. Kodda bilinen eksik P0 veya P1 maddesi yok.
+**İlk eksik adım:** eşitlemeyi yayındaki sunucuyla iki cihazda denemek (not yazma, düzenleme, silme, kaldırıp yeniden kurma). Gerçek Google hesabıyla giriş, üyelik ve ilk eşitleme çalıştı. Arayüz 0.5.0 ile yenilendi (`DESIGN.md`). Sonraki: mağaza başvurusu (`store/BASVURU.md`). Ondan önce README'deki "Elle doğrulanacaklar" listesi gerçek Chrome'da denenmeli. Kodda bilinen eksik P0 veya P1 maddesi yok.
 
 ## Durum
 
@@ -17,10 +17,11 @@ Yeni oturum buradan başlar. Son güncelleme: 28 Aralık 2026.
 | `master`'a her birleştirmede otomatik sürüm (GitHub Releases) | Çalışıyor |
 | Lisans: kod AGPL-3.0, sözlük CC BY-SA 4.0 | Tamam |
 | 0.4.0: Google ile giriş ve cihazlar arası eşitleme | Yazıldı; gerçek hesapla giriş çalıştı, iki cihaz denemesi bekliyor |
+| 0.5.0: "Satır arası" arayüzü (kart, panel, işaretler, ayarlar, simge) | Tamam |
 | Sunucuda özet | Sunucu tarafı hazır, eklentiye bağlanmadı |
 | Mağaza metinleri, görseller, gizlilik politikası | Hazır, gönderilmedi |
 
-## Son test sonuçları (sürüm 0.4.0)
+## Son test sonuçları (sürüm 0.5.0)
 
 Hepsi Linux'ta, Chromium 159 ve Node 22 ile çalıştı.
 
@@ -64,6 +65,10 @@ Hepsi Linux'ta, Chromium 159 ve Node 22 ile çalıştı.
 
 ## Kararlar
 
+- Tasarım yönünü kullanıcı beş çizilmiş seçenek arasından seçti: karşılık her yerde kelimenin altında durur. Kurallar `DESIGN.md`'de.
+- Yazı tipi pakettedir ve sayfadaki karta bayt olarak verilir; böylece sayfanın yazı tipi yasağı kartı etkilemez ve paket dosyası sayfalara açılmaz. Yüklenemezse sistem yazı tipi kalır.
+- Uzun anlam açıklamaları sayfadaki kartta düğmenin ipucundadır, panelde açık yazılır.
+- Kapalı ayar bölümleri sayfada `hidden="until-found"` ile durur; tarayıcının kendi araması onları bulup açar.
 - WordNet 3.1 `wordnet-db` paketinden alınır.
 - Genel sözlük `@langle/en-tr` paketinin sabitlenmiş sürümünden derlenir (yalnızca veri, CC BY-SA 4.0). FreeDict elendi: veri kalitesi düşük ve GPL.
 - Teknik anlam yalnızca cümlede kanıt varsa öne geçer.
@@ -84,6 +89,7 @@ Hepsi Linux'ta, Chromium 159 ve Node 22 ile çalıştı.
 | `src/background` | Yazma işleri, izinler, özetleyici |
 | `src/content` | Sayfadaki seçim, işaret, kart, metin çıkarma |
 | `src/panel`, `src/options` | React arayüzleri |
+| `src/ui` | Ortak kart, renkler, yazı tipi, simgeler |
 | `src/providers` | Sözlük, teknik sözlük, WordNet, Chrome AI, OpenRouter |
 | `tests` | `unit`, `e2e` |
 | `store` | Mağaza metinleri ve görselleri |

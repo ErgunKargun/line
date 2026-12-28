@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { NotebookEntry } from '../../src/db/store';
+import { otherMeaning } from '../../src/cards/card';
 import { ARTICLE_LIMIT, articleWords, blankOut, buildQuestion, dueWords, questionsFor } from '../../src/cards/quiz';
 import { parseSettings } from '../../src/core/settings';
 import { DAY, newReview, schedule, upcoming } from '../../src/core/srs';
@@ -72,6 +73,17 @@ describe('questions', () => {
     expect(ordered.map((e: NotebookEntry) => e.word.lemma).slice(0, 3)).toEqual(['queue', 'throughput', 'backoff']);
     expect(questionsFor(ordered, docKey, settings, ARTICLE_LIMIT)).toHaveLength(5);
     expect(articleWords(await store.all(), 'other')).toEqual([]);
+  });
+});
+
+describe('second meaning in a list row', () => {
+  it('names one meaning the row does not say yet', () => {
+    expect(otherMeaning('hasat', ['hasıla, rekolte'])).toBe('hasıla');
+    expect(otherMeaning('incelik, kibarlık, naziklik', ['incelik, kibarlık', 'iyilik'])).toBe('iyilik');
+  });
+  it('stays silent when the other entries repeat the first', () => {
+    expect(otherMeaning('incelik, kibarlık, naziklik', ['Kibarlık'])).toBeNull();
+    expect(otherMeaning('hasat', [])).toBeNull();
   });
 });
 
