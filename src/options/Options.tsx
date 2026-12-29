@@ -14,6 +14,7 @@ import { downloadTranslator, translatorAvailability } from '../providers/chrome-
 import { localSummaryStatus, type LocalSummaryStatus } from '../providers/chrome-summary';
 import type { ModelInfo } from '../providers/chat';
 import { send } from '../send';
+import { FreeDiskSpace } from '../ui/FreeDiskSpace';
 import { openShared, useAccount, usePanelEvents, useSettings } from '../ui/hooks';
 import { Icon } from '../ui/Icon';
 
@@ -393,18 +394,28 @@ function Privacy({ settings, t, update }: SectionProps) {
 
 type UsageSummary = { monthUsd: number; monthRequests: number; monthTokens: number; unknownCost: number };
 
+const MODEL_STATUS = { available: 'local_ready', downloading: 'local_arriving', downloadable: 'local_download_first', no_language: 'local_download_first' } as const;
+
 function LocalSummary({ settings, t, update }: SectionProps) {
   const [status, setStatus] = useState<LocalSummaryStatus | null>(null);
-  useEffect(() => void localSummaryStatus('en').then(setStatus), []);
+  const on = settings.localSummary;
+  useEffect(() => {
+    const check = () => void localSummaryStatus('en').then(setStatus);
+    check();
+    // On return from Chrome's settings or the panel the model may be gone or have arrived.
+    window.addEventListener('focus', check);
+    return () => window.removeEventListener('focus', check);
+  }, [on]);
   const usable = status !== null && status !== 'no_device';
   return (
     <>
       <p>{t('local_summary_help')}</p>
-      <Check label={t('local_summary_enable')} checked={settings.localSummary} disabled={!usable && !settings.localSummary} onChange={(localSummary) => void update({ localSummary })} />
+      <Check label={t('local_summary_enable')} checked={on} disabled={!usable && !on} onChange={(localSummary) => void update({ localSummary })} />
       <p className={status && !usable ? 'warn' : 'hint'} role="status">
-        {!status ? t('local_checking') : usable ? `${t('local_suitable')} ${t(status === 'available' ? 'local_ready' : 'local_download_first')}` : t('local_no_device')}
+        {!status ? t('local_checking') : usable ? `${t('local_suitable')} ${t(MODEL_STATUS[status])}${on ? '' : ` ${t('local_turn_on_help')}`}` : t('local_no_device')}
       </p>
       <p className="hint">{t('local_requirements')}</p>
+      {!on && (status === 'available' || status === 'downloading') && <FreeDiskSpace t={t} />}
     </>
   );
 }

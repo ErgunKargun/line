@@ -213,6 +213,7 @@ test('local summary: off by default, then runs on this computer without any requ
   await expect(summary).toContainText('Metin bilgisayarından çıkmaz');
   await expect(summary).toContainText('Chrome önce modeli indirir');
   await panel.getByRole('button', { name: 'Bu bilgisayarda özetle' }).click();
+  await panel.getByRole('button', { name: 'İndir ve özetle' }).click();
   await expect(summary.locator('li')).toHaveText(['<b>Local</b> point', 'true']);
   expect(openrouter.requests).toHaveLength(0);
 
@@ -230,6 +231,154 @@ test('local summary: off by default, then runs on this computer without any requ
   await panel.getByRole('button', { name: 'Yazının tamamını özetle' }).click();
   await expect(summary).toContainText('Türkçe');
   await expect(panel.getByRole('button', { name: 'Bu bilgisayarda özetle' })).toHaveCount(0);
+});
+
+/** Stand-in for a model that is not on the computer yet. The page counts what Chrome was asked to do; the download goes on after a cancel, as Chrome may. */
+const missingModel = (satir: Satir) => satir.context.addInitScript(() => {
+  const model = { status: 'downloadable', creates: 0, onlyEnglish: false };
+  (globalThis as any).model = model;
+  (globalThis as any).Summarizer = {
+    availability: async (o: any) => (model.onlyEnglish && o.outputLanguage !== 'en' ? 'unavailable' : model.status),
+    create: (o: any) => {
+      model.creates++;
+      model.status = 'downloading';
+      const events = new EventTarget();
+      o.monitor(events);
+      events.dispatchEvent(Object.assign(new Event('downloadprogress'), { loaded: 0.4 }));
+      return new Promise((_, reject) => { o.signal.addEventListener('abort', () => reject(o.signal.reason)); });
+    },
+  };
+});
+
+test('local summary: asks before the download and shows how to get the disk space back', async ({ satir }) => {
+  await missingModel(satir);
+  await satir.setSettings({ localSummary: true });
+  const { panel } = await summaryTab(satir, '/article.html');
+  const summary = panel.locator('.summary');
+  const creates = () => panel.evaluate(() => (globalThis as any).model.creates);
+  const start = panel.getByRole('button', { name: 'Bu bilgisayarda özetle' });
+  const giveUp = summary.getByRole('group').getByRole('button', { name: 'Vazgeç' });
+  await panel.getByRole('button', { name: 'Yazının tamamını özetle' }).click();
+
+  await start.click();
+  await expect(summary.getByRole('group', { name: 'Chrome önce bir model indirecek' })).toContainText('Birkaç GB yer kaplar');
+  await giveUp.click();
+  await expect(start).toBeVisible();
+  expect(await creates()).toBe(0);
+
+  await start.click();
+  await panel.getByRole('button', { name: 'İndir ve özetle' }).click();
+  await expect(summary).toContainText('Chrome modeli indiriyor… %40');
+  expect(await creates()).toBe(1);
+  await summary.getByRole('button', { name: 'Vazgeç' }).first().click();
+  await expect(summary).toContainText('Chrome indirmeyi sürdürebilir');
+  await expect(summary).toContainText('“Cihaz üzerinde yapay zeka”');
+
+  const [chromeSettings] = await Promise.all([satir.context.waitForEvent('page'), panel.getByRole('button', { name: 'Chrome ayarlarını aç' }).click()]);
+  await expect.poll(() => chromeSettings.url()).toBe('chrome://settings/ai');
+
+  // Trying again asks again.
+  await start.click();
+  await expect(panel.getByRole('button', { name: 'İndir ve özetle' })).toBeVisible();
+  expect(await creates()).toBe(1);
+});
+
+for (const reason of ['computer', 'language'] as const) test(`local summary: the steps stay when Chrome stops offering the model in the middle of the download: ${reason}`, async ({ satir }) => {
+  await missingModel(satir);
+  await satir.setSettings({ localSummary: true });
+  const { page, panel } = await summaryTab(satir, '/article.html');
+  if (reason === 'language') {
+    await page.evaluate(() => {
+      document.querySelector('article')!.innerHTML = `<h1>La tormenta</h1>${'<p>Este artículo cuenta en español lo que hicieron los agricultores del pueblo después de la gran tormenta.</p>'.repeat(12)}`;
+    });
+  }
+  const summary = panel.locator('.summary');
+  await panel.getByRole('button', { name: 'Yazının tamamını özetle' }).click();
+  await panel.getByRole('button', { name: 'Bu bilgisayarda özetle' }).click();
+  await panel.getByRole('button', { name: 'İndir ve özetle' }).click();
+  await expect(summary).toContainText('%40');
+  // A disk that has become too full makes the computer unsuitable while the files are still on it.
+  await panel.evaluate((r) => { if (r === 'computer') (globalThis as any).model.status = 'unavailable'; else (globalThis as any).model.onlyEnglish = true; }, reason);
+  await summary.getByRole('button', { name: 'Vazgeç' }).first().click();
+  await expect(summary).toContainText('Chrome indirmeyi sürdürebilir');
+  await expect(panel.getByRole('button', { name: 'Chrome ayarlarını aç' })).toBeVisible();
+});
+
+test('local summary: a model that Chrome has removed since is not downloaded again unasked', async ({ satir }) => {
+  await missingModel(satir);
+  await satir.setSettings({ localSummary: true });
+  const { panel } = await summaryTab(satir, '/article.html');
+  await panel.evaluate(() => { (globalThis as any).model.status = 'available'; });
+  await panel.getByRole('button', { name: 'Yazının tamamını özetle' }).click();
+  const start = panel.getByRole('button', { name: 'Bu bilgisayarda özetle' });
+  await expect(start).toBeVisible();
+  await panel.evaluate(() => { (globalThis as any).model.status = 'downloadable'; });
+  await start.click();
+  await expect(panel.getByRole('group', { name: 'Chrome önce bir model indirecek' })).toBeVisible();
+  expect(await panel.evaluate(() => (globalThis as any).model.creates)).toBe(0);
+});
+
+test('local summary: a suitable computer offers it in the panel while the setting is off', async ({ satir, openrouter }) => {
+  await satir.context.addInitScript(() => {
+    (globalThis as any).Summarizer = {
+      availability: async (o: any) => (o.outputLanguage === 'en' ? 'available' : 'unavailable'),
+      create: async (o: any) => {
+        const events = new EventTarget();
+        o.monitor(events);
+        // Chrome sends this first event also when nothing has to be downloaded.
+        events.dispatchEvent(Object.assign(new Event('downloadprogress'), { loaded: 0 }));
+        await new Promise((done) => { (globalThis as any).load = done; });
+        return { inputQuota: Infinity, measureInputUsage: async () => 1, summarize: async () => '* Point', destroy() {} };
+      },
+    };
+  });
+  const { page, panel } = await summaryTab(satir, '/article.html');
+  const summary = panel.locator('.summary');
+  const turnOn = panel.getByRole('button', { name: 'Bu bilgisayarda özeti aç' });
+  const start = panel.getByRole('button', { name: 'Bu bilgisayarda özetle' });
+  // Without a key or a membership it is offered at once, and next to the online summary as well.
+  await expect(summary).toContainText('Bu bilgisayar yazıyı internete göndermeden özetleyebilir');
+  await panel.getByRole('button', { name: 'Yazının tamamını özetle' }).click();
+  await expect(start).toHaveCount(0);
+  await turnOn.click();
+  await start.click();
+  await expect(summary).toContainText('Bu bilgisayarda özetleniyor…');
+  await expect(summary).not.toContainText('indiriyor');
+  await panel.evaluate(() => (globalThis as any).load());
+  await expect(summary.locator('li')).toHaveText(['Point']);
+  expect(openrouter.requests).toHaveLength(0);
+
+  // Turned off again, it is not offered for a language that Chrome cannot summarize.
+  await satir.setSettings({ localSummary: false });
+  await expect(turnOn).toBeVisible();
+  await panel.getByRole('button', { name: 'Vazgeç' }).click();
+  await page.evaluate(() => {
+    document.querySelector('article')!.innerHTML = `<h1>Fırtına</h1>${'<p>Bu yazı Türkçe yazılmış uzun bir paragraftır ve çiftçilerin fırtınadan sonra ne yaptığını anlatır.</p>'.repeat(12)}`;
+  });
+  await panel.getByRole('button', { name: 'Yazının tamamını özetle' }).click();
+  await expect(panel.getByRole('button', { name: 'Gönder ve özetle' })).toBeVisible();
+  await panel.waitForTimeout(300);
+  await expect(turnOn).toHaveCount(0);
+});
+
+test('local summary setting: says where the button appears, and how to remove the model once it is off', async ({ satir }) => {
+  await satir.context.addInitScript(() => {
+    (globalThis as any).status = 'available';
+    (globalThis as any).Summarizer = { availability: async () => (globalThis as any).status };
+  });
+  await satir.setSettings({ localSummary: true });
+  const options = await satir.options('local-summary');
+  const section = options.locator('section#local-summary');
+  await expect(section.getByRole('status')).toHaveText('Bu bilgisayar uygun. Model hazır.');
+  await expect(section).not.toContainText('Cihaz üzerinde yapay zeka');
+  await section.getByRole('checkbox').click();
+  await expect(section.getByRole('status')).toContainText('Paneldeki düğme için bu seçeneği aç');
+  await expect(section).toContainText('“Cihaz üzerinde yapay zeka”');
+  await expect(section.getByRole('button', { name: 'Chrome ayarlarını aç' })).toBeVisible();
+
+  // Back from Chrome's settings, where the model was removed.
+  await options.evaluate(() => { (globalThis as any).status = 'downloadable'; dispatchEvent(new Event('focus')); });
+  await expect(section.getByRole('button', { name: 'Chrome ayarlarını aç' })).toHaveCount(0);
 });
 
 for (const [answer, message] of [
