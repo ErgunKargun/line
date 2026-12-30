@@ -121,3 +121,7 @@ Her birleştirme GitHub'da yeni bir sürüm çıkarır; mağazaya göndermek ayr
 2. Panelde aynı öğeye yükle. Kullanıcılara güncelleme kendiliğinden gider.
 
 Görselleri yeniden üretmek için: `STORE=store/images npx playwright test store`
+
+## Mağaza kaydı yayımlandığında
+
+Mağazanın verdiği kimliği line-server içindeki `STORE_EXTENSION_ID` alanına yaz ve `EXTENSION_IDS` listesine ekle. Türkçe ve İngilizce üyelik sayfalarından kurulum bağlantısını ve eklentide Google girişini doğrula. Ekran görüntülerini yeni kitap logosu ve güncel temayla al.

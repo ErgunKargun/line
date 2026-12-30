@@ -1,3 +1,4 @@
+import { ThemePicker } from '../ui/ThemePicker';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { dueWords } from '../cards/quiz';
 import { Icon } from '../ui/Icon';
@@ -53,6 +54,7 @@ export function Panel() {
     <div className="panel">
       <header className="top">
         <h1 className="logo">Satır<small aria-hidden="true">line</small></h1>
+        <ThemePicker t={t} theme={settings.theme} update={update} />
         <button type="button" className="square" aria-label={t('settings')} title={t('settings')} onClick={() => void chrome.runtime.openOptionsPage()}><Icon name="settings" /></button>
       </header>
       <div className="tabs" role="tablist" ref={tabs} onKeyDown={onKey}>

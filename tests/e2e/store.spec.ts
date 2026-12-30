@@ -12,7 +12,7 @@ const PAGE = { width: 880, height: 800 };
 const PANEL = { width: 399, height: 800 };
 
 /** Page and side panel next to each other, as Chrome shows them. */
-async function compose(page: Page, panel: Page, name: string, rule = '#E6DDE1'): Promise<void> {
+async function compose(page: Page, panel: Page, name: string, rule = '#E6DAC8'): Promise<void> {
   mkdirSync(out!, { recursive: true });
   const left = await page.screenshot();
   const right = await panel.screenshot();
@@ -101,18 +101,19 @@ test('Turkish source, dark', async ({ satir }) => {
   await save(satir, page, '#kis', 'hasat', false);
   const panel = await satir.panel(page, PANEL);
   await expect(panel.locator('.row')).toHaveCount(3);
-  await compose(page, panel, '5-turkce', '#3A3035');
+  await compose(page, panel, '5-turkce', '#4C3B31');
 });
 
 test('small promo tile', async ({ context }) => {
   const page = await context.newPage();
   await page.setViewportSize({ width: 440, height: 280 });
+  const logo = readFileSync(new URL('../../public/icon/128.png', import.meta.url)).toString('base64');
   const font = (name: string) => `url(data:font/woff2;base64,${readFileSync(new URL(`../../src/ui/font/${name}.woff2`, import.meta.url)).toString('base64')})`;
   await page.setContent(`<style>@font-face{font-family:T;font-weight:200 800;src:${font('latin')}}@font-face{font-family:T;font-weight:200 800;src:${font('latin-ext')};unicode-range:U+100-24F}
-    body{margin:0;width:440px;height:280px;background:#fff;color:#1D161A;font-family:T,sans-serif;display:flex;flex-direction:column;justify-content:center;padding-left:40px;box-sizing:border-box}
-    h1{margin:0 0 22px;font-size:60px;line-height:1;letter-spacing:-.015em}small{display:block;font-size:28px;font-weight:600;letter-spacing:0;color:#9B1146}
-    p{margin:0;font-size:25px;line-height:1.5}b{text-decoration:underline 3px #9B1146;text-underline-offset:5px}</style>
-    <h1>Satır<small>line</small></h1><p>Okurken <b>kelimeyi</b> tanı,<br>defterine al, hatırla.</p>`);
+    body{margin:0;width:440px;height:280px;background:#fff;color:#332117;font-family:T,sans-serif;display:flex;flex-direction:column;justify-content:center;padding-left:40px;box-sizing:border-box}
+    h1{margin:0 0 22px;font-size:60px;line-height:1;letter-spacing:-.015em}small{display:block;font-size:28px;font-weight:600;letter-spacing:0;color:#764329}
+    p{margin:0;font-size:25px;line-height:1.5}b{text-decoration:underline 3px #764329;text-underline-offset:5px}</style>
+    <h1><img alt="" width="82" height="82" style="float:left;margin:4px 16px 0 0" src="data:image/png;base64,${logo}">Satır<small>line</small></h1><p>Okurken <b>kelimeyi</b> tanı,<br>defterine al, hatırla.</p>`);
   await page.evaluate(() => document.fonts.ready);
   mkdirSync(out!, { recursive: true });
   await page.screenshot({ path: `${out}/tanitim-440x280.png` });

@@ -1,3 +1,4 @@
+import { ThemePicker } from '../ui/ThemePicker';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { loadApiKey, saveApiKey } from '../background/settings-store';
@@ -105,7 +106,10 @@ function Section({ id, t, open, onFound, children }: { id: SectionId; t: Transla
   }, []);
   return (
     <section ref={node} id={id} aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`}>{t(SECTIONS.find((x) => x.id === id)!.name)}</h2>
+      <div className="heading">
+        <h2 id={`${id}-title`}>{t(SECTIONS.find((x) => x.id === id)!.name)}</h2>
+        {id === 'card' && <Info text={t('card_help')} />}
+      </div>
       {children}
     </section>
   );
@@ -124,8 +128,17 @@ function About({ t }: SectionProps) {
       <p className="hint">
         {t('about_code')} <a {...file('LICENSE.txt')}>AGPL-3.0</a> · <a href="https://github.com/ErgunKargun/line" target="_blank" rel="noreferrer">{t('about_source')}</a>
       </p>
-      <p className="hint">{t('shortcuts')}</p>
+      <Info text={t('shortcuts')} />
     </>
+  );
+}
+
+function Info({ text }: { text: string }) {
+  return (
+    <details className="info">
+      <summary aria-label={text}>i</summary>
+      <span className="hint">{text}</span>
+    </details>
   );
 }
 
@@ -222,8 +235,7 @@ function Languages({ settings, t, update }: SectionProps) {
         </select>
       )}</Field>
       <div>
-        <h3>{t('directions')}</h3>
-        <p className="hint">{t('directions_help')}</p>
+        <div className="heading"><h3>{t('directions')}</h3><Info text={t('directions_help')} /></div>
         <ul className="list">
           {shown.map((p) => {
             const key = `${p.sourceLang}-${p.targetLang}`;
@@ -294,7 +306,6 @@ function Card({ settings, t, update }: SectionProps) {
   };
   return (
     <>
-      <p className="hint">{t('card_help')}</p>
       <ul className="list">
         {cardFields.map((f, i) => {
           const label = t(`field_${f.id}`);
@@ -309,13 +320,7 @@ function Card({ settings, t, update }: SectionProps) {
           );
         })}
       </ul>
-      <Field label={t('theme')}>{(id) => (
-        <select id={id} value={settings.theme} onChange={(e) => void update({ theme: e.target.value as Settings['theme'] })}>
-          <option value="system">{t('theme_system')}</option>
-          <option value="light">{t('theme_light')}</option>
-          <option value="dark">{t('theme_dark')}</option>
-        </select>
-      )}</Field>
+      <div className="field"><span>{t('theme')}</span><ThemePicker t={t} theme={settings.theme} update={update} /></div>
     </>
   );
 }
@@ -370,8 +375,7 @@ function Privacy({ settings, t, update }: SectionProps) {
         ) : <p className="hint">{t('no_allowed_sites')}</p>}
       </div>
       <div>
-        <h3>{t('blocked_sites')}</h3>
-        <p className="hint">{t('blocked_help')}</p>
+        <div className="heading"><h3>{t('blocked_sites')}</h3><Info text={t('blocked_help')} /></div>
         <ul className="list">
           {settings.blocklist.map((h) => (
             <li key={h}><span className="grow">{h}</span>

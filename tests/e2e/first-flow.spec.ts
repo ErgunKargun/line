@@ -64,3 +64,23 @@ test('double-click saves, shows the card, feeds the panel, scrolls back', async 
 
 const pointOfNoScroll = (page: import('@playwright/test').Page) =>
   page.locator('#lead').evaluate((el) => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; });
+
+test('theme follows the panel and settings, with help on hover and keyboard focus', async ({ satir }) => {
+  const panel = await satir.panel(await satir.open('/'), { width: 320, height: 720 });
+  const options = await satir.options('card');
+  const theme = panel.getByRole('group', { name: 'Tema' });
+  await theme.getByRole('button', { name: 'Koyu' }).click();
+  await expect(options.locator('html')).toHaveCSS('color-scheme', 'dark');
+  await options.getByRole('group', { name: 'Tema' }).getByRole('button', { name: 'Açık' }).click();
+  await expect(panel.locator('html')).toHaveCSS('color-scheme', 'light');
+  await expect(theme.getByRole('button', { name: 'Açık' })).toHaveAttribute('aria-pressed', 'true');
+  const help = options.locator('#card .info summary');
+  const note = options.locator('#card .info .hint');
+  await help.hover();
+  await expect(note).toBeVisible();
+  await options.mouse.move(0, 0);
+  await help.focus();
+  await expect(note).toBeVisible();
+  await help.press('Enter');
+  await expect(options.locator('#card details.info')).toHaveAttribute('open', '');
+});

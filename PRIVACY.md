@@ -9,7 +9,7 @@ Satır, internette okurken kelime öğrenmeye yarayan bir Chrome eklentisidir. G
 - Kaydettiğin kelimeler, anlamları, notların ve tekrar tarihlerin
 - Kelimenin geçtiği cümle ve çevresindeki kısa metin (ayarlardan kapatabilirsin)
 - Kelimeyi kaydettiğin sayfanın adresi ve başlığı
-- Ayarların, istek sayıların ve internetteki bir modelle hazırlanan özetler (kendi sağlayıcın veya Satır üyeliği)
+- Tema tercihin dahil ayarların, istek sayıların ve internetteki bir modelle hazırlanan özetler (kendi sağlayıcın veya Satır üyeliği)
 - Girdiğin API anahtarları; yalnızca tarayıcı oturumu boyunca
 - Giriş yaptıysan e-posta adresin, sunucunun hesabına verdiği rastgele numara, paketin, ödenmiş sürenin sonu, kalan özet hakkın ve oturum bilgin
 
