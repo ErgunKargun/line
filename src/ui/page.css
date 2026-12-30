@@ -209,3 +209,19 @@ main > .note { padding: 16px 18px 0; font-size: 15px; }
 @keyframes arrive { from { opacity: 0; translate: 0 6px; } }
 @keyframes settle { from { opacity: 0; translate: 0 -10px; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+.info { margin-block: .7rem; width: fit-content; max-width: 100%; }
+.info summary { display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid currentColor; border-radius: 50%; color: var(--accent); cursor: pointer; list-style: none; font: italic 700 17px Georgia, serif; }
+.info summary::-webkit-details-marker { display: none; }
+.info .hint { display: block; padding: .7rem 0; line-height: 1.55; }
+.info:is(:hover, :focus-within)::details-content { content-visibility: visible; }
+.info:is(:hover, [open], :focus-within) summary { color: var(--paper); background: var(--accent); }
+.logo::before { content: ''; float: left; width: 36px; height: 36px; background: url('/icon/48.png') center / contain no-repeat; margin-right: 9px; }
+.top { align-items: center; gap: 6px; }
+.top .theme { margin-left: auto; }
+.theme { display: flex; width: max-content; border-radius: 24px; padding: 3px; background: var(--quiet); border: 1px solid var(--rule); }
+.theme button { min-height: 30px; width: 30px; padding: 0; border-radius: 50%; color: var(--muted); }
+.theme button:hover:not(:disabled) { color: var(--ink); background: var(--rule); }
+.theme button[aria-pressed=true], .theme button[aria-pressed=true]:hover:not(:disabled) { background: var(--ink); color: var(--paper); }
+.settings-page .heading { display: flex; align-items: baseline; gap: 10px; }
+.heading .info { margin: 0; }
+.heading .hint { max-width: 45ch; }

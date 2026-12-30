@@ -1,10 +1,10 @@
 /** Shared colours. Contrast of text pairs is ≥ 4.5:1 (checked in tests/unit/core.test.ts). */
 export const LIGHT = {
-  paper: '#FFFFFF', quiet: '#F6F2F4', ink: '#1D161A', muted: '#64585E', rule: '#E6DDE1', accent: '#9B1146', accentSoft: '#FBE6EE', onAccent: '#FFFFFF', warn: '#8A4A00',
-  shadow: '0 10px 30px -8px rgb(60 10 30/.28),0 2px 6px rgb(60 10 30/.1)',
+  paper: '#FFFBF4', quiet: '#F7F0E5', ink: '#332117', muted: '#705A4C', rule: '#E6DAC8', accent: '#764329', accentSoft: '#F5EAD7', onAccent: '#FFFFFF', warn: '#8A4A00',
+  shadow: '0 10px 30px -8px rgb(64 39 28/.28),0 2px 6px rgb(64 39 28/.1)',
 };
 export const DARK: typeof LIGHT = {
-  paper: '#191517', quiet: '#231D20', ink: '#F3ECEF', muted: '#B5A6AD', rule: '#3A3035', accent: '#FF9DBD', accentSoft: '#47202F', onAccent: '#2A0815', warn: '#F0B266',
+  paper: '#201711', quiet: '#2B1F18', ink: '#FBF0DF', muted: '#D2BCA8', rule: '#4C3B31', accent: '#F1C08C', accentSoft: '#39291F', onAccent: '#301B10', warn: '#F0B266',
   shadow: '0 12px 30px -6px rgb(0 0 0/.7)',
 };
 

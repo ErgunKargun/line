@@ -4,6 +4,8 @@
 
 Satır bağımsız bir Chrome eklentisidir (Manifest V3, Chrome 138+). Hesap gerekmez. Defter bu cihazda, eklentinin kendi IndexedDB alanında durur; istersen Google ile giriş yapıp diğer cihazlarınla eşitleyebilir ve özeti Satır'a yazdırabilirsin (ücretli üyelik).
 
+Yan panelin üstünden Sistem, Açık veya Koyu temayı seçebilirsin. Ayarlardaki bilgi simgelerinin üzerine gelerek veya dokunarak ayrıntıları okuyabilirsin.
+
 ## Kurulum
 
 ### Hazır paketle

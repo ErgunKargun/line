@@ -2,23 +2,23 @@
 name: Satır
 description: Karşılık, kelimenin hemen altında durur.
 colors:
-  accent: "#9B1146"
-  accent-soft: "#FBE6EE"
+  accent: "#764329"
+  accent-soft: "#F5EAD7"
   on-accent: "#FFFFFF"
-  paper: "#FFFFFF"
-  quiet: "#F6F2F4"
-  ink: "#1D161A"
-  muted: "#64585E"
-  rule: "#E6DDE1"
+  paper: "#FFFBF4"
+  quiet: "#F7F0E5"
+  ink: "#332117"
+  muted: "#705A4C"
+  rule: "#E6DAC8"
   warn: "#8A4A00"
-  dark-accent: "#FF9DBD"
-  dark-accent-soft: "#47202F"
-  dark-on-accent: "#2A0815"
-  dark-paper: "#191517"
-  dark-quiet: "#231D20"
-  dark-ink: "#F3ECEF"
-  dark-muted: "#B5A6AD"
-  dark-rule: "#3A3035"
+  dark-accent: "#F1C08C"
+  dark-accent-soft: "#39291F"
+  dark-on-accent: "#301B10"
+  dark-paper: "#201711"
+  dark-quiet: "#2B1F18"
+  dark-ink: "#FBF0DF"
+  dark-muted: "#D2BCA8"
+  dark-rule: "#4C3B31"
   dark-warn: "#F0B266"
 typography:
   headline:
@@ -105,25 +105,25 @@ components:
 
 **Creative North Star: "Satır arası"**
 
-Karşılık, kelimenin hemen altında durur; satır arasına yazılmış çeviri gibi. Kart, liste satırı, tekrar cümlesi, özet ve logo aynı düzeni kullanır: üstte kelime veya cümle, altında vişne karşılık. Logo da kendi çevirisini taşır: Satır / line.
+Karşılık, kelimenin hemen altında durur; satır arasına yazılmış çeviri gibi. Kart, liste satırı, tekrar cümlesi, özet ve logo aynı düzeni kullanır: üstte kelime veya cümle, altında kahverengi karşılık. Logo da kendi çevirisini taşır: Satır / line.
 
-Zemin beyaz, yazı koyu, tek renk vişne. Arayüz okunan sayfayla yarışmaz. Açık ve koyu tema eşit değerdedir.
+Zemin açık bej, yazı koyu, tek renk kahverengi. Arayüz okunan sayfayla yarışmaz. Açık ve koyu tema eşit değerdedir.
 
 Kaynak dosyalar: renkler `src/ui/tokens.ts`, panel ve ayarlar `src/ui/page.css`, kart `src/ui/card.css.ts` ve `src/ui/card.ts`, kartın yeri `src/content/popover.ts`, sayfadaki işaretler `src/content/marks.ts`. Bu belge kodla çelişirse kodu doğrula, sonra ikisini birlikte düzelt.
 
 **Key Characteristics:**
-- Karşılık kelimenin altında ve vişne renginde.
+- Karşılık kelimenin altında ve kahverengi renginde.
 - Alan etiketi az: kartta karşılığı etiketi değil rengi ve boyu ayırır. Etiket ekran okuyucuya kalır.
 - Tek yazı ailesi, tek vurgu rengi, çizgiyle ayrılan düz yüzeyler.
 - İkincil işler istenince açılır.
 
 ## Colors
 
-Hafif mora çalan nötrler ve tek bir vişne. Kodda adlar `--accent`, `--accentSoft`, `--onAccent`, `--paper`, `--quiet`, `--ink`, `--muted`, `--rule`, `--warn`. Koyu tema aynı adlara `dark-` değerlerini verir.
+Sıcak nötrler ve tek bir kahverengi. Kodda adlar `--accent`, `--accentSoft`, `--onAccent`, `--paper`, `--quiet`, `--ink`, `--muted`, `--rule`, `--warn`. Koyu tema aynı adlara `dark-` değerlerini verir.
 
 ### Primary
-- **Vişne** (`accent`, #9B1146; koyuda #FF9DBD): kelimenin alt çizgisi, karşılık, birincil düğme, seçili sekme ve seçenek, odak halkası, tekrar ilerlemesi.
-- **Açık vişne** (`accent-soft`, #FBE6EE; koyuda #47202F): kartı açık kelimenin zemini, karta uzanan köprü, basılı iğne, anlam ve not düğmelerinin üzerine gelme zemini.
+- **Kahverengi** (`accent`, #764329; koyuda #F1C08C): kelimenin alt çizgisi, karşılık, birincil düğme, seçili sekme ve seçenek, odak halkası, tekrar ilerlemesi.
+- **Açık kahverengi** (`accent-soft`, #F5EAD7; koyuda #39291F): kartı açık kelimenin zemini, karta uzanan köprü, basılı iğne, anlam ve not düğmelerinin üzerine gelme zemini.
 
 ### Neutral
 - **Kâğıt** (`paper`): ana zemin.
@@ -134,7 +134,7 @@ Hafif mora çalan nötrler ve tek bir vişne. Kodda adlar `--accent`, `--accentS
 - **Uyarı** (`warn`): hata ve dikkat metni. Yanında her zaman açıklama yazar.
 
 ### Named Rules
-**The Vişne Rule.** Vişne yalnızca kelimenin alt çizgisi, karşılığı ve seçili ya da birincil durum içindir. Bağlantı, aralık ve alt etiket `ink` veya `muted` kalır; bağlantıyı alt çizgisi belli eder.
+**Vurgu rengi.** Kahverengi yalnızca kelimenin alt çizgisi, karşılığı ve seçili ya da birincil durum içindir. Bağlantı, aralık ve alt etiket `ink` veya `muted` kalır; bağlantıyı alt çizgisi belli eder.
 
 **The Karşıtlık Rule.** `ink`, `muted`, `accent` ve `warn`; `paper`, `quiet` ve `accentSoft` üstünde en az 4,5:1 verir. `onAccent` da `accent` üstünde aynı sınırı tutar. `tests/unit/core.test.ts` iki temayı da sınar; yeni bir metin ve zemin çifti kullanırsan teste ekle.
 
@@ -168,14 +168,14 @@ Sekme sayıları ve sonuç sayısı `tabular-nums` kullanır.
 Yüzeyler düzdür; bölümleri `rule` çizgisi, açık satırı `quiet` zemin ayırır. Gölge yalnızca içeriğin üstünde duran öğelerdedir: kart, satır önizlemesi, seçim düğmesi, geri alma çubuğu, "kaydedildi" bildirimi.
 
 ### Shadow Vocabulary
-- **Yüzen, açık** (`box-shadow: 0 10px 30px -8px rgb(60 10 30/.28), 0 2px 6px rgb(60 10 30/.1)`)
+- **Yüzen, açık** (`box-shadow: 0 10px 30px -8px rgb(64 39 28/.28), 0 2px 6px rgb(64 39 28/.1)`)
 - **Yüzen, koyu** (`box-shadow: 0 12px 30px -6px rgb(0 0 0/.7)`)
 
 ## Shapes
 
 Düğme ve alan köşesi 8px; satır, arama kutusu ve bildirim 10px. Anlam seçeneği hap biçimindedir (16px). Kartın üç köşesi 14px, kelimeye bakan sol köşesi 4px'tir: kart altta ise sol üst, üstte ise sol alt.
 
-Simgeler 16px, tek çizgi, 1.6 kalınlık (`src/ui/icons.ts`). Yalnız simgeli düğmenin erişilebilir adı vardır. Araç çubuğu simgesi de aynı fikri çizer: beyaz satır, altında daha kısa pembe satır (`scripts/make-icons.mjs`).
+Simgeler 16px, tek çizgi, 1.6 kalınlık (`src/ui/icons.ts`). Yalnız simgeli düğmenin erişilebilir adı vardır. Araç çubuğu simgesi de aynı fikri çizer: açık kitabın beyaz ve bal rengi sayfaları (`scripts/make-icons.mjs`).
 
 ## Components
 
@@ -188,26 +188,26 @@ Simgeler 16px, tek çizgi, 1.6 kalınlık (`src/ui/icons.ts`). Yalnız simgeli d
 - **Hareket:** kart kelimenin tarafından 160ms'de açılır, `cubic-bezier(.2,.8,.2,1)`.
 
 ### Sayfadaki işaretler
-CSS Custom Highlight ile çizilir; sayfanın DOM'u değişmez. Renk sayfanın zeminine göre açık veya koyu vişnedir.
+CSS Custom Highlight ile çizilir; sayfanın DOM'u değişmez. Renk sayfanın zeminine göre açık veya koyu kahverengidir.
 
 - **Bu yazıda kaydedilen:** 2px düz çizgi.
 - **Defterde olan, burada kaydedilmemiş:** 2px noktalı çizgi.
 - **Öğrenildikçe** (isteğe bağlı): 1px düz, sonra 1px noktalı ve soluk.
 - **Kartı açık:** `accentSoft` zemin.
-- **Panelden gidilen:** 1,8 saniye yarı saydam vişne zemin ve 3px çizgi.
+- **Panelden gidilen:** 1,8 saniye yarı saydam kahverengi zemin ve 3px çizgi.
 
 ### Liste satırı
 Tıklayınca yazıdaki yerine gider; başka yazıdaysa ayrıntıyı açar. Üzerinde durunca karttaki bilgi önizlenir. Kesin olmayan anlamın yanında `muted` renkte ikinci anlam veya açıklama yazar. Ayrıntı, kartla aynı `renderCard` işlevini `embedded` olarak kullanır.
 
 ### Tekrar
-Cümlede kelimenin yeri vişne çizgili boşluktur. Yanıt gelince kelime yerine, karşılık altına oturur (`ruby`, 220ms). 24 karakterden uzun karşılık cümleyi dağıtmasın diye aşağıda ipucu olarak yazılır. Not düğmelerinin altındaki aralık `muted` kalır.
+Cümlede kelimenin yeri kahverengi çizgili boşluktur. Yanıt gelince kelime yerine, karşılık altına oturur (`ruby`, 220ms). 24 karakterden uzun karşılık cümleyi dağıtmasın diye aşağıda ipucu olarak yazılır. Not düğmelerinin altındaki aralık `muted` kalır.
 
 ### Düğmeler
-- **Birincil:** vişne zemin, 600 kalınlık. Bir grupta tek birincil düğme olur.
+- **Birincil:** kahverengi zemin, 600 kalınlık. Bir grupta tek birincil düğme olur.
 - **İkincil:** `rule` kenarlık; üzerine gelince `muted` kenarlık ve `quiet` zemin.
 - **Bağlantı:** `ink` yazı, `muted` alt çizgi; üzerine gelince çizgi 2px olur.
 - **Boy:** panelde 36px, birincil 40px; kartta 36px, simgeli düğme 34 × 36px. Bağlantı düğmesi dahil hiçbir düğme 24px'ten kısa değildir.
-- **Odak:** 2px vişne halka. Geri alma çubuğunda halka `paper`, seçim düğmesinde `ink` olur.
+- **Odak:** 2px kahverengi halka. Geri alma çubuğunda halka `paper`, seçim düğmesinde `ink` olur.
 - **Kapalı:** %55 opaklık.
 
 ### Anlam seçenekleri
@@ -217,7 +217,7 @@ Hap düğme: karşılık ve yanında `muted` ipucu. 24 karakterden uzun ipucu (`
 `paper` zemin, `muted` kenarlık, 8px köşe. Arama kutusu kenarlıksız ve `quiet` zeminlidir. Hatalı alanın kenarlığı `warn` olur. Ayarlarda açma kapama 40 × 24px anahtardır; liste içindeki seçimler onay kutusudur.
 
 ### Sekmeler
-Ad ve altında sayı. Seçili sekmede ad `ink` ve kalın, sayı ile alt çizgi vişnedir. Ok tuşlarıyla gezilir.
+Ad ve altında sayı. Seçili sekmede ad `ink` ve kalın, sayı ile alt çizgi kahverengidir. Ok tuşlarıyla gezilir.
 
 ## Do's and Don'ts
 
@@ -229,7 +229,7 @@ Ad ve altında sayı. Seçili sekmede ad `ink` ve kalın, sayı ile alt çizgi v
 - **Do** her hareketi `prefers-reduced-motion` altında kapat; `*` seçicisi `::before` ve `::after`'ı kapsamaz, ikisi ayrıca yazılıdır.
 
 ### Don't:
-- **Don't** vişneyi bağlantı, aralık veya alt etiket için kullanma.
+- **Don't** kahverengiyi bağlantı, aralık veya alt etiket için kullanma.
 - **Don't** liste satırında kelimenin önüne metin koyma.
 - **Don't** panelde bir bilgiyi yalnızca `title` ipucuna bırakma.
 - **Don't** uzaktan yazı tipi, görsel veya simge yükleme.

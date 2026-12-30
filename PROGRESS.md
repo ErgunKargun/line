@@ -4,6 +4,10 @@ Yeni oturum buradan başlar. Son güncelleme: 28 Aralık 2026.
 
 **İlk eksik adım:** eşitlemeyi yayındaki sunucuyla iki cihazda denemek (not yazma, düzenleme, silme, kaldırıp yeniden kurma). Gerçek Google hesabıyla giriş, üyelik ve ilk eşitleme çalıştı. Sonraki: satışı açmadan önce üyelikle özeti en az on Türkçe yazıda ve satın almayı Paddle'ın deneme ortamında baştan sona denemek (`line-server` README, *Ödeme*), sonra mağaza başvurusu (`store/BASVURU.md`). Ondan önce README'deki "Elle doğrulanacaklar" listesi gerçek Chrome'da denenmeli. Kodda bilinen eksik P0 veya P1 maddesi yok.
 
+Yan panel ve ayarlar aynı tema seçimini kullanıyor. Mağaza yayımlandığında sunucuda `STORE_EXTENSION_ID` ve `EXTENSION_IDS` kontrol edilmeli.
+
+Bulut testinde `tests/e2e/performance.spec.ts:40` ilk üzerine gelme adımında tek kart olayı beklerken birden fazla olay kaydedildi. Aynı durum tasarım değişikliklerinden önceki sürümde de görüldü. Süre eşikleri bu koşuda doğrulanamadı.
+
 ## Durum
 
 | Aşama | Durum |
