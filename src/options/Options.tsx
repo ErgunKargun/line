@@ -1,5 +1,4 @@
-import { ThemePicker } from '../ui/ThemePicker';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { loadApiKey, saveApiKey } from '../background/settings-store';
 import { accountProblem } from '../core/account';
@@ -18,6 +17,8 @@ import { send } from '../send';
 import { FreeDiskSpace } from '../ui/FreeDiskSpace';
 import { openShared, useAccount, usePanelEvents, useSettings } from '../ui/hooks';
 import { Icon } from '../ui/Icon';
+import { ThemePicker } from '../ui/ThemePicker';
+import { Info } from './Info';
 
 interface SectionProps {
   settings: Settings;
@@ -27,12 +28,12 @@ interface SectionProps {
 
 /** The menu. Each id is also the section's address: options.html#reading. */
 const GROUPS = [
-  { title: null, items: [{ id: 'languages', name: 'section_languages' }, { id: 'reading', name: 'section_reading' }, { id: 'card', name: 'section_card' }, { id: 'privacy', name: 'section_privacy' }] },
-  { title: 'group_optional', items: [{ id: 'local-summary', name: 'section_local_summary' }, { id: 'ai', name: 'section_online' }, { id: 'account', name: 'section_account' }] },
+  { title: null, items: [{ id: 'languages', name: 'section_languages' }, { id: 'reading', name: 'section_reading' }, { id: 'card', name: 'section_card', info: 'card_help' }, { id: 'privacy', name: 'section_privacy' }] },
+  { title: 'group_optional', items: [{ id: 'local-summary', name: 'section_local_summary', info: 'local_requirements' }, { id: 'ai', name: 'section_online' }, { id: 'account', name: 'section_account' }] },
   { title: 'group_data', items: [{ id: 'data', name: 'section_data' }, { id: 'about', name: 'section_about' }] },
 ] as const;
 type SectionId = (typeof GROUPS)[number]['items'][number]['id'];
-const SECTIONS: readonly { id: SectionId; name: MessageKey }[] = GROUPS.flatMap((g) => [...g.items]);
+const SECTIONS: readonly { id: SectionId; name: MessageKey; info?: MessageKey }[] = GROUPS.flatMap((g) => [...g.items]);
 const fromAddress = (): SectionId => SECTIONS.find((x) => `#${x.id}` === location.hash)?.id ?? 'languages';
 
 export function Options() {
@@ -64,14 +65,17 @@ export function Options() {
     <div className="settings-page">
       <nav ref={menu} aria-label={t('options_title')}>
         <h1 className="logo" aria-label={t('options_title')}>Satır<small>{t('settings').toLocaleLowerCase(settings.uiLang)}</small></h1>
-        {GROUPS.map((group) => (
-          <div key={group.items[0].id}>
-            {group.title && <p>{t(group.title)}</p>}
-            <ul>
-              {group.items.map(({ id, name }) => <li key={id}><a href={`#${id}`} aria-current={id === open ? 'page' : undefined}>{t(name)}</a></li>)}
-            </ul>
-          </div>
-        ))}
+        <div className="links">
+          {GROUPS.map((group) => (
+            <div key={group.items[0].id}>
+              {group.title && <p>{t(group.title)}</p>}
+              <ul>
+                {group.items.map(({ id, name }) => <li key={id}><a href={`#${id}`} aria-current={id === open ? 'page' : undefined}>{t(name)}</a></li>)}
+              </ul>
+            </div>
+          ))}
+        </div>
+        <ThemePicker t={t} theme={settings.theme} update={change} />
       </nav>
       <main>
         {show('languages', <Languages {...props} />)}
@@ -105,11 +109,12 @@ function Section({ id, t, open, onFound, children }: { id: SectionId; t: Transla
     section.addEventListener('beforematch', reveal);
     return () => section.removeEventListener('beforematch', reveal);
   }, []);
+  const { name, info } = SECTIONS.find((x) => x.id === id)!;
   return (
     <section ref={node} id={id} aria-labelledby={`${id}-title`}>
       <div className="heading">
-        <h2 id={`${id}-title`}>{t(SECTIONS.find((x) => x.id === id)!.name)}</h2>
-        {id === 'card' && <Info text={t('card_help')} />}
+        <h2 id={`${id}-title`}>{t(name)}</h2>
+        {info && <Info name={t(name)} text={t(info)} t={t} />}
       </div>
       {children}
     </section>
@@ -129,25 +134,23 @@ function About({ t }: SectionProps) {
       <p className="hint">
         {t('about_code')} <a {...file('LICENSE.txt')}>AGPL-3.0</a> · <a href="https://github.com/ErgunKargun/line" target="_blank" rel="noreferrer">{t('about_source')}</a>
       </p>
-      <Info text={t('shortcuts')} />
+      <div className="heading"><h3>{t('shortcuts')}</h3><Info name={t('shortcuts')} text={t('shortcuts_help')} t={t} /></div>
     </>
   );
 }
 
-function Info({ text }: { text: string }) {
-  return (
-    <details className="info">
-      <summary aria-label={text}>i</summary>
-      <span className="hint">{text}</span>
-    </details>
-  );
+/** `info` waits behind an "i". The `help` of a Field or Check is always readable. */
+type Explained = { info?: string; t: Translate } | { info?: undefined; t?: undefined };
+
+function Name({ id, label, info, t }: { id: string; label: string } & Explained) {
+  return <span className="name"><label htmlFor={id}>{label}</label>{info && <Info name={label} text={info} t={t} />}</span>;
 }
 
-function Field({ label, help, warn, children }: { label: string; help?: ReactNode; warn?: string | null; children: (id: string) => ReactNode }) {
-  const id = `f-${label.replace(/\W+/g, '-')}`;
+function Field({ label, help, warn, children, ...explained }: { label: string; help?: ReactNode; warn?: string | null; children: (id: string) => ReactNode } & Explained) {
+  const id = useId();
   return (
     <div className="field">
-      <label htmlFor={id}>{label}</label>
+      <Name id={id} label={label} {...explained} />
       {children(id)}
       {help && <p className="hint">{help}</p>}
       {warn && <p className="warn" role="alert">{warn}</p>}
@@ -155,13 +158,14 @@ function Field({ label, help, warn, children }: { label: string; help?: ReactNod
   );
 }
 
-function Check({ label, help, checked, disabled, inList = false, onChange }: { label: string; help?: string | undefined; checked: boolean; disabled?: boolean; inList?: boolean; onChange: (on: boolean) => void }) {
+function Check({ label, help, checked, disabled, inList = false, onChange, ...explained }: { label: string; help?: string | undefined; checked: boolean; disabled?: boolean; inList?: boolean; onChange: (on: boolean) => void } & Explained) {
+  const id = useId();
   return (
-    <label className={inList ? 'choice in-list' : 'choice'}>
-      <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
-      <span>{label}</span>
+    <div className={inList ? 'choice in-list' : 'choice'}>
+      <input id={id} type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <Name id={id} label={label} {...explained} />
       {help && <span className="hint">{help}</span>}
-    </label>
+    </div>
   );
 }
 
@@ -236,7 +240,7 @@ function Languages({ settings, t, update }: SectionProps) {
         </select>
       )}</Field>
       <div>
-        <div className="heading"><h3>{t('directions')}</h3><Info text={t('directions_help')} /></div>
+        <div className="heading"><h3>{t('directions')}</h3><Info name={t('directions')} text={t('directions_help')} t={t} /></div>
         <ul className="list">
           {shown.map((p) => {
             const key = `${p.sourceLang}-${p.targetLang}`;
@@ -290,8 +294,8 @@ function Reading({ settings, t, update }: SectionProps) {
           if (n !== settings.hoverDelay) void update({ hoverDelay: n });
         }} />
       )}</Field>
-      <Check label={t('preview_unsaved')} help={t('preview_unsaved_help')} checked={settings.previewUnsaved} onChange={(previewUnsaved) => void update({ previewUnsaved })} />
-      <Check label={t('inline_code')} help={t('inline_code_help')} checked={settings.inlineCode} onChange={(inlineCode) => void update({ inlineCode })} />
+      <Check label={t('preview_unsaved')} info={t('preview_unsaved_help')} t={t} checked={settings.previewUnsaved} onChange={(previewUnsaved) => void update({ previewUnsaved })} />
+      <Check label={t('inline_code')} info={t('inline_code_help')} t={t} checked={settings.inlineCode} onChange={(inlineCode) => void update({ inlineCode })} />
       <Check label={t('highlight_known')} checked={settings.highlightKnown} onChange={(highlightKnown) => void update({ highlightKnown })} />
       <Check label={t('fade_learned')} checked={settings.fadeLearned} onChange={(fadeLearned) => void update({ fadeLearned })} />
     </>
@@ -321,7 +325,6 @@ function Card({ settings, t, update }: SectionProps) {
           );
         })}
       </ul>
-      <div className="field"><span>{t('theme')}</span><ThemePicker t={t} theme={settings.theme} update={update} /></div>
     </>
   );
 }
@@ -356,7 +359,7 @@ function Privacy({ settings, t, update }: SectionProps) {
   };
   return (
     <>
-      <Check label={t('store_sentences')} help={t('store_sentences_help')} checked={settings.storeSentences} onChange={(storeSentences) => void update({ storeSentences })} />
+      <Check label={t('store_sentences')} info={t('store_sentences_help')} t={t} checked={settings.storeSentences} onChange={(storeSentences) => void update({ storeSentences })} />
       <div className="inline">
         <button type="button" className="secondary" onClick={() => {
           if (confirm(t('purge_sentences_confirm'))) void send({ type: 'purge-sentences' }).then(() => setMessage(t('sentences_purged')), () => setMessage(t('action_failed')));
@@ -376,7 +379,7 @@ function Privacy({ settings, t, update }: SectionProps) {
         ) : <p className="hint">{t('no_allowed_sites')}</p>}
       </div>
       <div>
-        <div className="heading"><h3>{t('blocked_sites')}</h3><Info text={t('blocked_help')} /></div>
+        <div className="heading"><h3>{t('blocked_sites')}</h3><Info name={t('blocked_sites')} text={t('blocked_help')} t={t} /></div>
         <ul className="list">
           {settings.blocklist.map((h) => (
             <li key={h}><span className="grow">{h}</span>
@@ -418,7 +421,6 @@ function LocalSummary({ settings, t, update }: SectionProps) {
       <p className={status && !usable ? 'warn' : 'hint'} role="status">
         {!status ? t('local_checking') : usable ? `${t('local_suitable')} ${t(MODEL_STATUS[status])}${on ? '' : ` ${t('local_turn_on_help')}`}` : t('local_no_device')}
       </p>
-      <p className="hint">{t('local_requirements')}</p>
       {!on && (status === 'available' || status === 'downloading') && <FreeDiskSpace t={t} />}
     </>
   );
@@ -459,19 +461,19 @@ function Online({ settings, t, update }: SectionProps) {
   return (
     <>
       <p>{t('online_help')}</p>
-      <Field label={t('provider')} help={t('provider_help')} warn={message}>{(id) => (
+      <Field label={t('provider')} info={t('provider_help')} t={t} warn={message}>{(id) => (
         <select id={id} value={provider} onChange={(e) => void choose(e.target.value as ProviderId)}>
           {PROVIDER_IDS.map((p) => <option key={p} value={p}>{PROVIDERS[p].name}</option>)}
         </select>
       )}</Field>
       <Check label={t('online_enable', { provider: name })} checked={online.enabled} onChange={(on) => void enable(on)} />
       <p className="hint" data-testid="sent">{t('online_sent', { sentence: online.sendSentence ? t('online_sent_sentence') : '' })}</p>
-      <Check label={t('send_sentence')} help={t('send_sentence_help')} checked={online.sendSentence} onChange={(sendSentence) => void set({ sendSentence })} />
+      <Check label={t('send_sentence')} info={t('send_sentence_help')} t={t} checked={online.sendSentence} onChange={(sendSentence) => void set({ sendSentence })} />
       {provider === 'openrouter'
         ? <Check label={t('allow_collection')} help={t('allow_collection_help')} checked={online.allowDataCollection} onChange={(allowDataCollection) => void set({ allowDataCollection })} />
         : <p className="hint">{t('provider_terms', { provider: name })}</p>}
       <ProviderAccess key={provider} online={online} t={t} set={set} />
-      <NumberField label={t('budget')} value={online.monthlyBudgetUsd} min={0} max={1000} step={0.5} help={t('usage_note')} onSave={(monthlyBudgetUsd) => void set({ monthlyBudgetUsd })} />
+      <NumberField label={t('budget')} value={online.monthlyBudgetUsd} min={0} max={1000} step={0.5} info={t('usage_note')} t={t} help={t('usage_limit')} onSave={(monthlyBudgetUsd) => void set({ monthlyBudgetUsd })} />
       <NumberField label={t('daily_requests')} value={online.dailyRequests} min={1} max={5000} step={1} onSave={(n) => void set({ dailyRequests: Math.round(n) })} />
       {usage && (
         <p>{t('usage', { requests: usage.monthRequests, tokens: usage.monthTokens.toLocaleString(settings.uiLang), usd: usage.monthUsd.toFixed(4) })}
@@ -544,7 +546,7 @@ function ProviderAccess({ online, t, set }: Pick<SectionProps, 't'> & { online: 
   };
   return (
     <>
-      <Field label={t('api_key')} help={<>{t(hasKey ? 'api_key_set' : 'api_key_help')} <a href={keysUrl} target="_blank" rel="noreferrer">{t('api_key_get')}</a></>}>{(id) => (
+      <Field label={t('api_key')} info={t('api_key_help')} t={t} help={<>{hasKey && `${t('api_key_set')} `}<a href={keysUrl} target="_blank" rel="noreferrer">{t('api_key_get')}</a></>}>{(id) => (
         <form className="inline" onSubmit={(e) => { e.preventDefault(); if (key.trim()) void storeKey(key.trim()); }}>
           <input id={id} type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} />
           <button type="submit" className="secondary" disabled={!key.trim()}>{t('api_key_save')}</button>
@@ -641,9 +643,9 @@ function AccountSection({ settings, t, update }: SectionProps) {
   );
 }
 
-function NumberField({ label, value, min, max, step, help, onSave }: { label: string; value: number; min: number; max: number; step: number; help?: string; onSave: (n: number) => void }) {
+function NumberField({ label, value, min, max, step, help, onSave, ...explained }: { label: string; value: number; min: number; max: number; step: number; help?: string; onSave: (n: number) => void } & Explained) {
   return (
-    <Field label={label} {...(help && { help })}>{(id) => (
+    <Field label={label} help={help} {...explained}>{(id) => (
       <input id={id} type="number" min={min} max={max} step={step} defaultValue={value} onBlur={(e) => {
         const n = Number(e.target.value);
         const next = e.target.value === '' || !Number.isFinite(n) ? value : Math.min(max, Math.max(min, n));
@@ -699,7 +701,7 @@ function Data({ settings, t, update }: SectionProps) {
         <button type="button" className="secondary" onClick={() => file.current?.click()}>{t('import_json')}</button>
         <input ref={file} type="file" accept="application/json,.json" hidden onChange={() => void restore()} />
       </div>
-      <Check label={t('import_settings')} help={t('import_help')} checked={withSettings} onChange={setWithSettings} />
+      <Check label={t('import_settings')} info={t('import_help')} t={t} checked={withSettings} onChange={setWithSettings} />
       {message && <p className={message.warn ? 'warn' : 'hint'} role={message.warn ? 'alert' : 'status'}>{message.text}</p>}
     </>
   );

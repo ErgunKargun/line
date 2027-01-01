@@ -47,7 +47,7 @@ Defterin sunucuda şifreli durur. Şifrenin anahtarı da sunucuda olduğu için 
 - Sunucu metni de özeti de saklamaz; yalnızca sınırları uygulamak için hesabının günlük özet sayısını tutar. Cloudflare bu metinleri model eğitmek için [kullanmadığını yazıyor](https://developers.cloudflare.com/workers-ai/platform/data-usage/).
 - Bu seçim kapalı gelir. Kendi anahtarın çalışmazsa kendiliğinden bu yola geçilmez; tersi de olmaz.
 
-**Üyelik ve ödeme.** "Üyelik al" veya "Üyelik sayfası" düğmesi Satır'ın sitesini bir dakika geçerli, tek kullanımlık bir kodla açar. Ödemeyi satıcı olarak Paddle alır; Paddle'a e-posta adresin ve hesabını tanıyan imzalı bir numara gider, kart bilgin Satır'a gelmez. Sunucuda yalnızca Paddle'ın müşteri ve abonelik numarası, paketin, durumu, ödenmiş sürenin sonu ve son ödeme denemesinin zamanı durur. Paddle, yasa gereği ödeme kayıtlarını saklar. Ayrıntısı üyelik sayfasındaki gizlilik bölümündedir.
+**Üyelik ve ödeme.** "Üyelik al" veya "Üyelik sayfası" düğmesi Satır'ın sitesini bir dakika geçerli, tek kullanımlık bir kodla açar. Ödemeyi satıcı olarak Paddle alır; Paddle'a e-posta adresin ve hesabını tanıyan imzalı bir numara gider, kart bilgin Satır'a gelmez. Sunucuda yalnızca Paddle'ın müşteri ve abonelik numarası, paketin, durumu, ödenmiş sürenin sonu ve son ödeme denemesinin zamanı durur. Paddle, yasa gereği ödeme kayıtlarını saklar. O sayfada Açık veya Koyu temayı seçersen seçimin yalnızca tarayıcında saklanır. Ayrıntısı üyelik sayfasındaki gizlilik bölümündedir.
 
 **Chrome çevirisi.** Dil paketini indirirsen indirmeyi Chrome yapar. Çeviri cihazında çalışır.
 

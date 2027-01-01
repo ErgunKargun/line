@@ -219,6 +219,16 @@ Hap düğme: karşılık ve yanında `muted` ipucu. 24 karakterden uzun ipucu (`
 ### Sekmeler
 Ad ve altında sayı. Seçili sekmede ad `ink` ve kalın, sayı ile alt çizgi kahverengidir. Ok tuşlarıyla gezilir.
 
+### Açıklama balonu
+Ayarlarda bir alanın veya başlığın kısa açıklaması adının yanındaki “i” simgesindedir (`src/options/Info.tsx`). Simge 16px çizim, 24px düğmedir ve adın son kelimesinden ayrılıp tek başına alt satıra düşmez.
+
+- **Açılış:** üzerine gelince, odaklanınca veya dokununca; Escape, dışarı basma veya ayrılma kapatır. Sayfada hiçbir şey yerinden oynamaz.
+- **Görünüm:** `paper` zemin, `rule` kenarlık, kart gölgesi, en çok 290px. Simgeye bakan köşe 4px, ötekiler 12px. Yer yetmezse sola veya üste geçer, pencere kenarına 12px'ten çok yaklaşmaz.
+- **Açık kalanlar:** neyin gönderildiği, kimin saklayabileceği, neyin eşitlendiği, ücret, durum, uyarı ve lisans yazıları balona konmaz.
+
+### Tema seçici
+Sistem, Açık, Koyu: hap içinde üç simge (`src/ui/ThemePicker.tsx`). Panelde başlığın sağında, ayarlarda sol menünün en altında, 760px'ten dar pencerede logonun sağındadır.
+
 ## Do's and Don'ts
 
 ### Do:

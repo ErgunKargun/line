@@ -3,6 +3,7 @@ export const ICONS = {
   system: 'M2 2.5h12v8H2zM8 11v2.5M5 13.5h6',
   light: 'M11 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0M8 1v1.5M8 13.5V15M1 8h1.5M13.5 8H15M3 3l1 1m8 8 1 1M3 13l1-1m8-8 1-1',
   dark: 'M14 9A6 6 0 1 1 7 2a5 5 0 0 0 7 7Z',
+  info: 'M2 8a6 6 0 1 0 12 0A6 6 0 1 0 2 8M8 7.6v3.2M8 5.1V5',
 
   check: 'm3.5 8.5 3 3 6-7',
   down: 'm4 6 4 4 4-4',
