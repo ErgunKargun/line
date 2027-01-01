@@ -1,6 +1,6 @@
 # İlerleme
 
-Yeni oturum buradan başlar. Son güncelleme: 28 Aralık 2026.
+Yeni oturum buradan başlar. Son güncelleme: 29 Aralık 2026.
 
 **İlk eksik adım:** eşitlemeyi yayındaki sunucuyla iki cihazda denemek (not yazma, düzenleme, silme, kaldırıp yeniden kurma). Gerçek Google hesabıyla giriş, üyelik ve ilk eşitleme çalıştı. Sonraki: satışı açmadan önce üyelikle özeti en az on Türkçe yazıda ve satın almayı Paddle'ın deneme ortamında baştan sona denemek (`line-server` README, *Ödeme*), sonra mağaza başvurusu (`store/BASVURU.md`). Ondan önce README'deki "Elle doğrulanacaklar" listesi gerçek Chrome'da denenmeli. Kodda bilinen eksik P0 veya P1 maddesi yok.
 
@@ -25,18 +25,19 @@ Bulut testinde `tests/e2e/performance.spec.ts:40` ilk üzerine gelme adımında 
 | 0.6.0: sekiz yapay zekâ sağlayıcısı, kendi anahtarınla | Tamam (yalnızca sahte sunucuyla denendi) |
 | 0.7.0: yazılırken görünen özet, dil seçimi | Tamam (yalnızca sahte sunucuyla denendi) |
 | 0.8.0: üyelik düğmesi ve üyelikle özet | Tamam (yalnızca sahte sunucuyla denendi); satış sunucuda kapalı |
+| 0.9.0: yerel özetin modelini indirmeden önce onay, alanı geri alma adımları, kapalıyken panelde öneri | Tamam (yalnızca sahte API ile denendi) |
 | Mağaza metinleri, görseller, gizlilik politikası | Hazır, gönderilmedi |
 
-## Son test sonuçları (sürüm 0.8.0)
+## Son test sonuçları (sürüm 0.9.0)
 
 Hepsi Linux'ta, Chromium 159 ve Node 22 ile çalıştı.
 
 | Paket | Sonuç |
 |---|---|
 | Kod kuralları (`npm run lint`) ve tip denetimi | Temiz |
-| Birim (`npm test`) | 268 / 268 |
+| Birim (`npm test`) | 269 / 269 |
 | Tarayıcı: ilk akış, kabul senaryoları | 27 / 27 |
-| Tarayıcı: genel metin, tekrar ve özet | 14 / 14 |
+| Tarayıcı: genel metin, tekrar ve özet | 20 / 20 |
 | Tarayıcı: izin ve gerçek yan panel | 2 / 2 |
 | Tarayıcı: giriş ve eşitleme | 1 / 1 |
 | Tarayıcı: performans | 1 / 1 |
@@ -64,7 +65,7 @@ Hepsi Linux'ta, Chromium 159 ve Node 22 ile çalıştı.
 - Chrome'un site izni penceresi ve iznin gerçek tarayıcıda kaldırılması
 - Klavye kısayollarının ve sağ tık menüsünün Chrome tarafından tetiklenmesi (komutların kendisi sınandı)
 - Dil paketi indirme, gerçek Chrome çevirisi ve dil algılama modeli
-- Chrome'un yerel özet modeli: indirme, desteklenen diller ve özet kalitesi (testler sahte API kullanır)
+- Chrome'un yerel özet modeli: indirme, desteklenen diller ve özet kalitesi (testler sahte API kullanır). İndirme yarıda bırakılınca Chrome'un ne yaptığı ve modelin Chrome ayarından silinmesi de denenmedi
 - Hiçbir sağlayıcıya gerçek çağrı: anahtarın kabulü, istek biçimi, çeviri ve özet kalitesi, gerçek ücret
 - Yayındaki sunucuyla iki cihaz arasında eşitleme
 - Üyelikle gerçek özet ve gerçek satın alma: Cloudflare modelinin Türkçe kalitesi, Paddle penceresi, üyeliğin ödemeden sonra açılması
@@ -80,7 +81,8 @@ Hepsi Linux'ta, Chromium 159 ve Node 22 ile çalıştı.
 - WordNet 3.1 `wordnet-db` paketinden alınır.
 - Genel sözlük `@langle/en-tr` paketinin sabitlenmiş sürümünden derlenir (yalnızca veri, CC BY-SA 4.0). FreeDict elendi: veri kalitesi düşük ve GPL.
 - Teknik anlam yalnızca cümlede kanıt varsa öne geçer.
-- Yerel özet ayrı ve kapalı bir seçenektir: yazının dilinde, kaynağa bağlanmadan, saklanmadan. Yapay zekâ sağlayıcısına kendiliğinden geçmez.
+- Yerel özet ayrı ve kapalı bir seçenektir: yazının dilinde, kaynağa bağlanmadan, saklanmadan. Yapay zekâ sağlayıcısına kendiliğinden geçmez. Kapalıyken bilgisayar uygunsa panel bunu söyler ve açma düğmesini gösterir.
+- Yerel özetin modeli kullanıcı onaylamadan indirilmez. Eklenti modeli silemediği için, vazgeçince Chrome'un ayarına götürür.
 - Anahtarlar yalnızca oturumluk saklanır.
 - Sağlayıcı değişince özellik, yeni adrese daha önce izin verilmediyse kapanır; kullanıcı yeniden açar.
 - OpenRouter dışında ücret bildirilmediği için fiyatı bilinmeyen modele istek gitmez; yoksa aylık bütçe çalışmaz.

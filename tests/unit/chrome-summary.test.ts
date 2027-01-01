@@ -37,6 +37,29 @@ describe('on-device summary', () => {
     expect(fake.destroy).toHaveBeenCalled();
   });
 
+  it('downloads nothing until the reader has agreed', async () => {
+    const seen: number[] = [];
+    const create = vi.fn(async (o: { monitor: (m: EventTarget) => void }) => {
+      const events = new EventTarget();
+      o.monitor(events);
+      for (const loaded of [0, 0.4, 1]) events.dispatchEvent(Object.assign(new Event('downloadprogress'), { loaded }));
+      return { inputQuota: Infinity, measureInputUsage: async () => 1, summarize: async () => '* Point', destroy() {} };
+    });
+    const answer = (status: string) => vi.stubGlobal('Summarizer', { availability: async () => status, create });
+    for (const status of ['downloadable', 'downloading', 'unavailable']) {
+      answer(status);
+      await expect(summarizeLocally(['Text.'], 'en', { signal: signal() })).rejects.toThrow('needs_download');
+    }
+    expect(create).not.toHaveBeenCalled();
+
+    answer('downloadable');
+    const run = summarizeLocally(['Text.'], 'en', { signal: signal(), download: (percent) => seen.push(percent) });
+    // Chrome accepts the download only while the click still counts, so nothing may be awaited before it.
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(await run).toEqual(['Point']);
+    expect(seen).toEqual([0, 40, 100]);
+  });
+
   it('covers a text that does not fit from beginning to end', async () => {
     const fake = fakeSummarizer({ quota: 60 });
     const points = await summarizeLocally(['alpha', 'beta', 'gamma', 'delta'].map((w) => `${w} ${'x'.repeat(30)}`), 'en', { signal: signal() });

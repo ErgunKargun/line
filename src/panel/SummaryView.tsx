@@ -13,7 +13,7 @@ import { send } from '../send';
 import { useAccount, usePanelEvents } from '../ui/hooks';
 import { Icon } from '../ui/Icon';
 import type { ViewProps } from './ArticleView';
-import { LocalSummary } from './LocalSummary';
+import { LocalOffer, LocalSummary } from './LocalSummary';
 
 type Scope = 'article' | 'selection';
 type Langs = SummaryReply['summary']['langs'];
@@ -24,6 +24,7 @@ type State =
   | { step: 'done'; reply: SummaryReply; source: SummarySource; scope: Scope; words: number };
 
 const IDLE: State = { step: 'idle', message: null, offerSelection: false };
+const NO_BLOCKS: Block[] = [];
 
 export function SummaryView(props: ViewProps & { update: (patch: Partial<Settings>) => Promise<void> }) {
   const { settings, t, active, docKey, entries, update } = props;
@@ -82,6 +83,7 @@ export function SummaryView(props: ViewProps & { update: (patch: Partial<Setting
     return (
       <section className="summary">
         <h2>{t(state.scope === 'article' ? 'summary_prepare' : 'summary_prepare_selection')}</h2>
+        {!local && <LocalOffer blocks={state.blocks} declaredLang={state.lang} t={t} update={update} />}
         {local && (
           <>
             {localOnly && <p>{t('local_scope', { blocks: state.blocks.length, words: wordCount(state.blocks) })}</p>}
@@ -157,7 +159,12 @@ export function SummaryView(props: ViewProps & { update: (patch: Partial<Setting
         <button type="button" className={state.offerSelection ? 'secondary' : 'primary'} onClick={() => void prepare('article')}>{t('summary_prepare')}</button>
         <button type="button" className={state.offerSelection ? 'primary' : 'secondary'} onClick={() => void prepare('selection')}>{t('summary_prepare_selection')}</button>
       </div>
-      {!source && !settings.localSummary && hasKey !== null && <p className="hint">{t('summary_needs_writer')} <SettingsLink section="ai" t={t} /></p>}
+      {!source && !settings.localSummary && hasKey !== null && (
+        <>
+          <LocalOffer blocks={NO_BLOCKS} declaredLang="en" t={t} update={update} />
+          <p className="hint">{t('summary_needs_writer')} <SettingsLink section="ai" t={t} /></p>
+        </>
+      )}
       {state.message && <p className="warn" role="alert">{state.message}</p>}
     </section>
   );

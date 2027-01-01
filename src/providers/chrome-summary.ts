@@ -59,16 +59,19 @@ function halves(parts: readonly string[]): [string[], string[]] {
 
 interface RunOptions {
   signal: AbortSignal;
-  onDownload?: (percent: number) => void;
+  /** Given only when the reader has agreed to the download of several GB. Hears its progress. */
+  download?: (percent: number) => void;
 }
 
-/** Call directly from a click: Chrome requires user activation for the model download. */
-export async function summarizeLocally(paragraphs: readonly string[], lang: string, { signal, onDownload }: RunOptions): Promise<string[]> {
+/** To download, call directly from the click: Chrome accepts it only while the click still counts. */
+export async function summarizeLocally(paragraphs: readonly string[], lang: string, { signal, download }: RunOptions): Promise<string[]> {
   const summarizer = api();
   if (!summarizer) throw new Error('unavailable');
+  // Asked again here because Chrome may have removed the model since the screen was drawn, and create() would fetch it unasked.
+  if (!download && (await localSummaryStatus(lang)) !== 'available') throw new Error('needs_download');
   const model = await summarizer.create({
     ...options(lang), signal,
-    monitor: (m) => m.addEventListener('downloadprogress', (e) => onDownload?.(Math.round((e as ProgressEvent).loaded * 100))),
+    monitor: (m) => m.addEventListener('downloadprogress', (e) => download?.(Math.round((e as ProgressEvent).loaded * 100))),
   });
   const condense = async (parts: readonly string[]): Promise<string[]> => {
     signal.throwIfAborted();

@@ -68,7 +68,7 @@ Kısayollar `chrome://extensions/shortcuts` sayfasından değişir. Seçime sağ
 | **Teknik sözlük** | Yazılım terimleri için küçük bir ek. Yalnızca cümle teknikse veya terimi daha önce kaydettiysen öne geçer. | Yok |
 | **WordNet 3.1** | 147.145 İngilizce kelimenin İngilizce tanımı | Yok |
 | **Chrome çevirisi** | Sözlükte olmayanlar için cihaz üzerinde çeviri. Dil paketi Ayarlar'dan bir kez indirilir; panel veya ayarlar sayfası açıkken çalışır. | Yalnızca paket indirme |
-| **Chrome yerel özeti** | İsteğe bağlı. Yazının özeti, yazının dilinde. | Yok (model ilk kullanımda iner) |
+| **Chrome yerel özeti** | İsteğe bağlı. Yazının özeti, yazının dilinde. | Yok (model sana sorulduktan sonra iner) |
 | **Yapay zekâ sağlayıcısı** | İsteğe bağlı. Cümleye göre çeviri, tanım ve özet. Kendi anahtarın ve ücretin. | Var |
 | **Satır üyeliği** | İsteğe bağlı. Yalnızca özet; anahtar istemez. | Var |
 
@@ -111,7 +111,9 @@ Karta bakmak yanıt sayılmaz. Sekmenin altında zamanı gelen kelime sayısı g
 
 Bu özet yalnızca düğmeye basınca çalışır. Önce gönderilecek metni ve modelle tahmini tüketimi ya da kalan özet hakkını gösterir. Her madde kaynak paragrafa bağlıdır; yazıda olmayan bir paragrafa atıf yapan madde gösterilmez. Sayılar kaynakla veya iki dil arasında uyuşmazsa ya da olumsuzluk iki dilde farklıysa madde işaretlenir. Bu denetim basit bir ön kontroldür, özetin doğru olduğunu kanıtlamaz.
 
-**Bu bilgisayarda özet.** Ayarlardan açarsan Chrome'un kendi modeli yazıyı bilgisayarında özetler. Anahtar ve ücret istemez, metin dışarı çıkmaz, özet kaydedilmez. Kapalı gelir. Özet yazının dilinde olur; hangi dillerin çalıştığını Chrome belirler, Türkçe yoktur. Maddeler kaynak paragrafa bağlanmaz ve doğruluk denetiminden geçmez; Chrome bu bilgiyi vermiyor. Model ilk kullanımda iner ve güçlü bir bilgisayar ister. Ayarlar bilgisayarın uygun olup olmadığını Chrome'a sorar ve gösterir; uygun değilse seçenek açılamaz. Yapay zekâ sağlayıcısına kendiliğinden geçilmez.
+**Bu bilgisayarda özet.** Ayarlardan veya bilgisayarın uygunsa *Özet* sekmesinden açarsan Chrome'un kendi modeli yazıyı bilgisayarında özetler. Anahtar ve ücret istemez, metin dışarı çıkmaz, özet kaydedilmez. Kapalı gelir. Özet yazının dilinde olur; hangi dillerin çalıştığını Chrome belirler, Türkçe yoktur. Maddeler kaynak paragrafa bağlanmaz ve doğruluk denetiminden geçmez; Chrome bu bilgiyi vermiyor. Güçlü bir bilgisayar ister. Ayarlar bilgisayarın uygun olup olmadığını Chrome'a sorar ve gösterir; uygun değilse seçenek açılamaz. Yapay zekâ sağlayıcısına kendiliğinden geçilmez.
+
+Model bilgisayarında yoksa Satır indirmeden önce sorar: birkaç GB yer kaplar ve 22 GB boş disk ister. *Vazgeç* dersen hiçbir şey inmez. İndirme başladıktan sonra vazgeçersen Chrome indirmeyi sürdürebilir. Eklentiler modeli silemez; alanı geri almak için Chrome ayarlarında *Cihaz üzerinde yapay zeka* seçeneğini kapat. Satır bu ayarı açan düğmeyi, indirmeden vazgeçtiğinde ve özellik kapalıyken model bilgisayarındaysa gösterir. O seçeneği kapatmak, aynı modeli kullanan Chrome özelliklerini de durdurur.
 
 ## Hesap ve eşitleme
 
@@ -186,6 +188,7 @@ Otomasyon Chrome'un kendi izin pencerelerine basamaz. Kurulumdan sonra bir kez d
 3. Bir ifade seçip `Alt+Shift+K`'ye bas, sonra başka bir ifadede sağ tık menüsünü dene.
 4. Ayarlar → *Diller* → *Çeviri yönleri* → **İndir**. Paket inince sözlükte olmayan bir kelimenin Türkçe karşılığı panel açıkken gelmeli.
 5. Yapay zekâ kullanacaksan seçtiğin sağlayıcının anahtarıyla bir kelime ve kısa bir özet dene.
+6. Yerel özeti kullanacaksan İngilizce bir yazıda *Bu bilgisayarda özetle*'ye bas. Model yoksa önce onay sorulmalı. Sonra Ayarlar → *Bu bilgisayarda özet*'i kapat ve **Chrome ayarlarını aç**'a bas: *Cihaz üzerinde yapay zeka* seçeneği o sayfada veya *Sistem* bölümünde olmalı.
 
 ## Bilinen sınırlar
 

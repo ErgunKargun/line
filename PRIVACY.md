@@ -51,7 +51,7 @@ Defterin sunucuda şifreli durur. Şifrenin anahtarı da sunucuda olduğu için 
 
 **Chrome çevirisi.** Dil paketini indirirsen indirmeyi Chrome yapar. Çeviri cihazında çalışır.
 
-**Chrome yerel özeti.** Ayarlardan açarsan yazıyı Chrome'un kendi modeli cihazında özetler. Modeli Chrome indirir. Yazı metni dışarı gönderilmez, özet saklanmaz.
+**Chrome yerel özeti.** Açarsan yazıyı Chrome'un kendi modeli cihazında özetler. Modeli Chrome indirir; Satır indirmeyi sana sormadan başlatmaz. Yazı metni dışarı gönderilmez, özet saklanmaz.
 
 ## Kullanım sınırı
 
