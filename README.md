@@ -195,7 +195,6 @@ Otomasyon Chrome'un kendi izin pencerelerine basamaz. Kurulumdan sonra bir kez d
 - Yalnızca İngilizce ↔ Türkçe yerel olarak hazırdır. Diğer diller Chrome dil paketi veya yapay zekâ sağlayıcısı ister.
 - PDF görüntüleyici, Chrome Web Mağazası, `chrome://` sayfaları ve gömülü çerçeveler (iframe) desteklenmez.
 - Sayfadaki cümle değiştiyse Satır yer tahmin etmez; kelime defterde kalır, sayfada işaretlenmez.
-- Eşitleme yoktur. Başka cihaza JSON yedeğiyle geçilir.
 
 ## Lisans
 
