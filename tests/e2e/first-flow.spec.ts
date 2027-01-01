@@ -128,7 +128,8 @@ test('explanations open over the page on hover, focus and press', async ({ satir
   await expect(sentence).not.toBeChecked();
   await section.getByText('Seçimin geçtiği cümleyi de gönder', { exact: true }).click();
   await expect(sentence).toBeChecked();
-  // What leaves the computer and who may keep it is read without opening anything.
+  // What leaves the computer, who may keep it and what limits the cost is read without opening anything.
+  await expect(section.getByText('Kesin sınır için sağlayıcının sitesinde')).toBeVisible();
   await expect(section.getByTestId('sent')).toBeVisible();
   await expect(section.getByText('Kapalıyken istekler, girdileri saklamayan')).toBeVisible();
 });

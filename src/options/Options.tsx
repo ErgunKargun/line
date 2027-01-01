@@ -473,7 +473,7 @@ function Online({ settings, t, update }: SectionProps) {
         ? <Check label={t('allow_collection')} help={t('allow_collection_help')} checked={online.allowDataCollection} onChange={(allowDataCollection) => void set({ allowDataCollection })} />
         : <p className="hint">{t('provider_terms', { provider: name })}</p>}
       <ProviderAccess key={provider} online={online} t={t} set={set} />
-      <NumberField label={t('budget')} value={online.monthlyBudgetUsd} min={0} max={1000} step={0.5} info={t('usage_note')} t={t} onSave={(monthlyBudgetUsd) => void set({ monthlyBudgetUsd })} />
+      <NumberField label={t('budget')} value={online.monthlyBudgetUsd} min={0} max={1000} step={0.5} info={t('usage_note')} t={t} help={t('usage_limit')} onSave={(monthlyBudgetUsd) => void set({ monthlyBudgetUsd })} />
       <NumberField label={t('daily_requests')} value={online.dailyRequests} min={1} max={5000} step={1} onSave={(n) => void set({ dailyRequests: Math.round(n) })} />
       {usage && (
         <p>{t('usage', { requests: usage.monthRequests, tokens: usage.monthTokens.toLocaleString(settings.uiLang), usd: usage.monthUsd.toFixed(4) })}
@@ -643,9 +643,9 @@ function AccountSection({ settings, t, update }: SectionProps) {
   );
 }
 
-function NumberField({ label, value, min, max, step, onSave, ...explained }: { label: string; value: number; min: number; max: number; step: number; onSave: (n: number) => void } & Explained) {
+function NumberField({ label, value, min, max, step, help, onSave, ...explained }: { label: string; value: number; min: number; max: number; step: number; help?: string; onSave: (n: number) => void } & Explained) {
   return (
-    <Field label={label} {...explained}>{(id) => (
+    <Field label={label} help={help} {...explained}>{(id) => (
       <input id={id} type="number" min={min} max={max} step={step} defaultValue={value} onBlur={(e) => {
         const n = Number(e.target.value);
         const next = e.target.value === '' || !Number.isFinite(n) ? value : Math.min(max, Math.max(min, n));
