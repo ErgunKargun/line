@@ -1,15 +1,15 @@
 Work item: #
 
-## Özet
+## Summary
 
-## Gereksinimler
+## Requirements
 
-## Teknik değişiklikler
+## Technical changes
 
-## Testler
+## Tests
 
-## Bilinen riskler
+## Known risks
 
-## Bozucu değişiklikler
+## Breaking changes
 
-## Doküman etkisi
+## Documentation impact

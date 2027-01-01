@@ -50,7 +50,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: ErgunKargun/agent-workflow/actions/security@592b35cb7296530259a85f1f4a0f2e2a8e204d77
+      - uses: ErgunKargun/agent-workflow/actions/security@9326b75b3701d2c8f0ea76e7b81285d9a4c51c0a
 
   # GitHub counts a skipped check as passed, so this one runs whatever happened before.
   acceptance:
@@ -67,7 +67,7 @@ jobs:
         with:
           pattern: junit*
           path: reports
-      - uses: ErgunKargun/agent-workflow/actions/acceptance@592b35cb7296530259a85f1f4a0f2e2a8e204d77
+      - uses: ErgunKargun/agent-workflow/actions/acceptance@9326b75b3701d2c8f0ea76e7b81285d9a4c51c0a
         with:
           needs: ${{ toJSON(needs) }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
