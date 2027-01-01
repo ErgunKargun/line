@@ -179,6 +179,7 @@ export const tr = {
   field_example: 'Örnek cümle',
   move_up: '{field} yukarı',
   move_down: '{field} aşağı',
+  info_on: '{name}: bilgi',
   theme: 'Tema',
   theme_system: 'Sistem',
   theme_light: 'Açık',
@@ -256,7 +257,8 @@ export const tr = {
   about_font: 'Yazı tipi: Atkinson Hyperlegible Next, © Atkinson Hyperlegible Next Project Authors. Lisans:',
   about_code: 'Satır özgür yazılımdır. © 2026 Ergun Kargun. Lisans:',
   about_source: 'kaynak kodu',
-  shortcuts: 'Klavye kısayolları: chrome://extensions/shortcuts',
+  shortcuts: 'Klavye kısayolları',
+  shortcuts_help: 'Chrome’da chrome://extensions/shortcuts adresinden görülür ve değiştirilir.',
   settings_saved: 'Kaydedildi',
   // menus
   menu_add: '“%s” ifadesini Satır’a ekle',

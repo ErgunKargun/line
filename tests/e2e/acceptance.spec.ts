@@ -116,7 +116,7 @@ test('second learning language and card layout', async ({ satir, openrouter }) =
   // A Chrome without on-device translation: Indonesian has no working source yet and says why.
   await satir.context.addInitScript(() => { delete (globalThis as any).Translator; });
   const options = await satir.options();
-  const indonesian = options.locator('label.choice', { hasText: 'Endonezce' });
+  const indonesian = options.locator('.choice', { hasText: 'Endonezce' });
   await expect(indonesian.getByRole('checkbox')).toBeDisabled();
   await expect(indonesian).toContainText('yapay zekâ kapalı');
 
@@ -153,7 +153,7 @@ test('another provider: turned on by hand, its own key, its own address, a price
   await provider.selectOption('anthropic');
   await options.getByRole('checkbox', { name: 'Anthropic (Claude) kullan' }).click();
   await expect(options.getByRole('checkbox', { name: 'Anthropic (Claude) kullan' })).toBeChecked();
-  await options.getByLabel('API anahtarı').fill('sk-ant-test');
+  await options.getByLabel('API anahtarı', { exact: true }).fill('sk-ant-test');
   await options.getByRole('button', { name: 'Anahtarı kaydet' }).click();
   await options.getByRole('button', { name: 'Model listesini getir' }).click();
   await expect(options.getByText('1 model listelendi.')).toBeVisible();
@@ -486,7 +486,7 @@ test('notebook edits, note, backup and CSV from the real pages', async ({ satir 
   await satir.setSettings({ online: { enabled: false } });
   const loose = JSON.parse(json);
   Object.assign(loose.settings, { theme: 'dark', summarySource: 'member' });
-  await options.getByLabel('Yedekteki ayarları da uygula').check();
+  await options.getByLabel('Yedekteki ayarları da uygula', { exact: true }).check();
   await options.locator('input[type=file]').setInputFiles({ name: 'c.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(loose)) });
   const stored = async () => ((await (await satir.worker()).evaluate(() => chrome.storage.local.get('settings'))) as any).settings;
   await expect.poll(async () => (await stored()).theme).toBe('dark');
